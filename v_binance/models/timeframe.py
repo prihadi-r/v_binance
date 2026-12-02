@@ -46,6 +46,10 @@ class VBinanceTimeframe(models.Model):
         help="Perbandingan 'naik' terhadap berapa bar ke belakang. 1M memakai 2 bar "
              "karena 1 bar = 1 bulan.")
 
+    cross_lookback = fields.Integer(
+        string="Lookback Crossing", default=5,
+        help="Berapa bar ke belakang sebuah tembusan (ADX 20 / MACD 0) masih dianggap "
+             "sinyal baru. 3 = tembusan pada bar ini atau dua bar sebelumnya.")
     buffer_s = fields.Integer(
         string="Buffer (detik)", default=15,
         help="Jeda setelah candle close sebelum scan, agar exchange sudah menutup candle.")
@@ -108,6 +112,7 @@ class VBinanceTimeframe(models.Model):
             "adx_max": self.adx_max,
             "slope_bars": self.slope_bars,
             "buffer_s": self.buffer_s,
+            "cross_lookback": self.cross_lookback,
         }
 
     def _last_closed_candle(self) -> datetime:

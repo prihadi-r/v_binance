@@ -17,6 +17,7 @@
                 <field name="adx_min" optional="hide"/>
                 <field name="adx_max"/>
                 <field name="slope_bars"/>
+                            <field name="cross_lookback"/>
                 <field name="buffer_s" optional="hide"/>
                 <field name="next_candle"/>
                 <field name="matched_count"/>
@@ -60,6 +61,7 @@
                             <field name="adx_min" readonly="not adx_band"/>
                             <field name="adx_max" readonly="not adx_band"/>
                             <field name="slope_bars"/>
+                            <field name="cross_lookback"/>
                         </group>
                     </group>
                     <group>

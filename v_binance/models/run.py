@@ -191,6 +191,15 @@ class VBinanceRun(models.Model):
                 "turnover_m": row.get("turnover_m") or 0.0,
                 "bars": row.get("bars") or 0,
                 "rank": ranks.get(id(row), 0),
+                "macd_prev": row.get("macd_prev") or 0.0,
+                "hist": row.get("hist") or 0.0,
+                "hist_prev": row.get("hist_prev") or 0.0,
+                "adx_prev": row.get("adx_prev") or 0.0,
+                "plus_di_prev": row.get("plus_di_prev") or 0.0,
+                "minus_di_prev": row.get("minus_di_prev") or 0.0,
+                "adx_cross_up_bars": row.get("adx_cross_up_bars", -1),
+                "macd_cross_up_bars": row.get("macd_cross_up_bars", -1),
+                "macd_cross_down_bars": row.get("macd_cross_down_bars", -1),
             })
         return self.env["v_binance.line"].create(values)
 
@@ -274,6 +283,13 @@ class VBinanceRun(models.Model):
             except Exception:  # noqa: BLE001 - satu TF gagal tidak boleh mematikan yang lain
                 _logger.exception("v_binance: cron gagal untuk %s", timeframe.code)
 
+        # sinyal tren kuat (6H/1D/1W harus sepakat)
+        try:
+            with self.env.cr.savepoint():
+                self.env["v_binance.strong"]._run_snapshot()
+        except Exception:  # noqa: BLE001
+            _logger.exception("v_binance: sinyal kuat gagal")
+
         # peringkat tren 7 hari sekali per hari (idempoten per tanggal)
         try:
             with self.env.cr.savepoint():
@@ -315,6 +331,33 @@ class VBinanceLine(models.Model):
     vol_24h_m = fields.Float(string="Turnover 24 Jam (juta)", digits=(16, 2))
     turnover_m = fields.Float(string="Turnover TF (juta)", digits=(16, 2))
     bars = fields.Integer(string="Bar")
+
+    # nilai bar sebelumnya & crossing, dipakai kriteria sinyal kuat
+    macd_prev = fields.Float(string="MACD Sebelum", digits=(16, 8), aggregator="avg")
+    hist = fields.Float(string="Histogram", digits=(16, 8), aggregator="avg")
+    hist_prev = fields.Float(string="Histogram Sebelum", digits=(16, 8), aggregator="avg")
+    adx_prev = fields.Float(string="ADX Sebelum", digits=(8, 4), aggregator="avg")
+    plus_di_prev = fields.Float(string="+DI Sebelum", digits=(8, 4), aggregator="avg")
+    minus_di_prev = fields.Float(string="-DI Sebelum", digits=(8, 4), aggregator="avg")
+    adx_cross_up_bars = fields.Integer(
+        string="ADX Tembus 20 (bar lalu)", default=-1,
+        help="Berapa bar lalu ADX menembus 20 dari bawah; -1 bila tidak ada.")
+    macd_cross_up_bars = fields.Integer(string="MACD Tembus 0 ke Atas (bar lalu)", default=-1)
+    macd_cross_down_bars = fields.Integer(string="MACD Tembus 0 ke Bawah (bar lalu)", default=-1)
+    strong_up = fields.Boolean(string="Strong Uptrend", compute="_compute_strong", store=True, index=True)
+    strong_down = fields.Boolean(string="Strong Downtrend", compute="_compute_strong", store=True, index=True)
+
+    @api.depends("adx", "adx_cross_up_bars", "plus_di", "minus_di",
+                 "macd_cross_up_bars", "macd_cross_down_bars", "hist")
+    def _compute_strong(self):
+        for line in self:
+            adx_ok = (line.adx_cross_up_bars >= 0 and (line.adx or 0.0) >= 20.0)
+            line.strong_up = bool(
+                adx_ok and line.plus_di > line.minus_di
+                and line.macd_cross_up_bars >= 0 and (line.hist or 0.0) > 0)
+            line.strong_down = bool(
+                adx_ok and line.plus_di < line.minus_di
+                and line.macd_cross_down_bars >= 0 and (line.hist or 0.0) < 0)
     rank = fields.Integer(
         string="Peringkat", index=True, default=0,
         help="Urutan turnover 24 jam pada scan itu: 1 = terbesar. "

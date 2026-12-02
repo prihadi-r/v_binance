@@ -10,3 +10,5 @@ access_v_binance_line_manager,v_binance.line.manager,model_v_binance_line,group_
 access_v_binance_backfill_wizard_user,v_binance.backfill.wizard.user,model_v_binance_backfill_wizard,group_v_binance_user,1,1,1,1
 access_v_binance_trend_user,v_binance.trend.user,model_v_binance_trend,group_v_binance_user,1,0,0,0
 access_v_binance_trend_manager,v_binance.trend.manager,model_v_binance_trend,group_v_binance_manager,1,1,1,1
+access_v_binance_strong_user,v_binance.strong.user,model_v_binance_strong,group_v_binance_user,1,0,0,0
+access_v_binance_strong_manager,v_binance.strong.manager,model_v_binance_strong,group_v_binance_manager,1,1,1,1

@@ -198,14 +198,53 @@ def evaluate_at(series: dict, cfg: dict, index: int) -> Optional[dict]:
     else:
         adx_ok = True
 
+    # ---- crossing: ADX menembus 20 dari bawah, MACD menembus 0 ------------
+    lookback = int(cfg.get("cross_lookback") or 3)
+
+    def _bars_ago_up_adx():
+        for back in range(0, lookback + 1):
+            i = index - back
+            if i < 1:
+                break
+            if adx[i] is None or adx[i - 1] is None:
+                continue
+            if adx[i] >= ADX_CROSS_LEVEL > (adx[i - 1] or 0) and adx[i] > adx[i - 1]:
+                return back
+        return -1
+
+    def _bars_ago_zero(direction):
+        for back in range(0, lookback + 1):
+            i = index - back
+            if i < 1:
+                break
+            cur, prev = macd_line[i], macd_line[i - 1]
+            if cur is None or prev is None:
+                continue
+            if direction > 0 and cur > 0 >= prev:
+                return back
+            if direction < 0 and cur < 0 <= prev:
+                return back
+        return -1
+
+    hist = macd_line[index] - macd_signal[index]
     return {
         "close": close,
         "macd": macd_value,
         "macd_pct": macd_pct,
         "macd_signal": macd_signal[index],
+        "macd_prev": macd_line[index - 1],
+        "hist": hist,
+        "hist_prev": (macd_line[index - 1] - macd_signal[index - 1]
+                      if macd_signal[index - 1] is not None else 0.0),
         "adx": adx[index],
+        "adx_prev": adx[index - 1],
+        "adx_cross_up_bars": _bars_ago_up_adx(),
+        "macd_cross_up_bars": _bars_ago_zero(1),
+        "macd_cross_down_bars": _bars_ago_zero(-1),
         "plus_di": plus_di[index],
+        "plus_di_prev": plus_di[index - 1],
         "minus_di": minus_di[index],
+        "minus_di_prev": minus_di[index - 1],
         "signal_up": bool(signal_up),
         "adx_up": bool(adx_up),
         "macd_ok": bool(macd_ok),
@@ -355,6 +394,7 @@ def fetch_stock_bases(timeout: int = 20) -> set:
     return bases
 
 
+ADX_CROSS_LEVEL = 20.0
 TREND_PERIOD = 7          # jumlah candle harian untuk perhitungan perubahan
 TREND_MIN_BARS = 30       # riwayat minimum agar koin layak diperingkat
 

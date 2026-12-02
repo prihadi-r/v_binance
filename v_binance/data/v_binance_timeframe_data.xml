@@ -16,6 +16,7 @@
             <field name="adx_min">0.0</field>
             <field name="adx_max">25.0</field>
             <field name="slope_bars">1</field>
+            <field name="cross_lookback">5</field>
             <field name="buffer_s">15</field>
         </record>
 
@@ -32,6 +33,7 @@
             <field name="adx_min">0.0</field>
             <field name="adx_max">25.0</field>
             <field name="slope_bars">1</field>
+            <field name="cross_lookback">5</field>
             <field name="buffer_s">20</field>
         </record>
 
@@ -48,6 +50,7 @@
             <field name="adx_min">0.0</field>
             <field name="adx_max">25.0</field>
             <field name="slope_bars">1</field>
+            <field name="cross_lookback">5</field>
             <field name="buffer_s">30</field>
         </record>
 
@@ -64,6 +67,7 @@
             <field name="adx_min">0.0</field>
             <field name="adx_max">30.0</field>
             <field name="slope_bars">2</field>
+            <field name="cross_lookback">5</field>
             <field name="buffer_s">30</field>
         </record>
     </data>
