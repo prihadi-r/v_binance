@@ -6,14 +6,14 @@
         <field name="arch" type="xml">
             <list string="Peringkat Tren 7 Hari" decoration-success="change_pct &gt; 0"
                   decoration-danger="change_pct &lt; 0">
-                <field name="date"/>
-                <field name="side"/>
                 <field name="rank"/>
                 <field name="symbol_id"/>
                 <field name="change_pct"/>
                 <field name="close_first"/>
                 <field name="close_last"/>
                 <field name="vol_24h_m"/>
+                <field name="date" optional="hide"/>
+                <field name="side" optional="hide"/>
                 <field name="bars" optional="hide"/>
             </list>
         </field>

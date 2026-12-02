@@ -48,9 +48,8 @@ def _period_label(env):
 
 
 def dashboard_layout(env):
-    """Widget dashboard; judul dibuat eksplisit (periode, satuan, jumlah)."""
-    period = _period_label(env)
-    suffix = (" · " + period) if period else ""
+    """Widget dashboard; judul menyebut satuan, periode, dan jumlah."""
+    suffix = (" · " + _period_label(env)) if _period_label(env) else ""
     top = CHART_TOP
     # (kolom, xmlid, view_mode, label, domain, context)
     return [
@@ -72,6 +71,23 @@ def dashboard_layout(env):
 class VBinanceDashboard(models.AbstractModel):
     _name = "v_binance.dashboard"
     _description = "Binance Dashboard Builder"
+
+    @api.model
+    def _reset_custom_views(self, view, arch):
+        """Buat custom view per user agar tombol Change Layout berfungsi.
+
+        Odoo 18.2 gagal menyimpan layout bila pengguna belum punya custom view
+        (``edit_custom() missing custom_id``). Custom view lama dihapus lebih
+        dulu supaya susunan terbaru dari modul yang dipakai.
+        """
+        custom = self.env["ir.ui.view.custom"].sudo()
+        custom.search([("ref_id", "=", view.id)]).unlink()
+        users = self.env["res.users"].sudo().search([
+            ("share", "=", False), ("active", "=", True)])
+        for user in users:
+            if not user.has_group("v_binance.group_v_binance_user"):
+                continue
+            custom.create({"user_id": user.id, "ref_id": view.id, "arch": arch})
 
     @api.model
     def rebuild(self):
@@ -106,5 +122,6 @@ class VBinanceDashboard(models.AbstractModel):
             "</form>" % ("".join(columns[0]), "".join(columns[1]))
         )
         view.write({"arch": arch})
+        self._reset_custom_views(view, arch)
         _logger.info("v_binance: dashboard diisi %d aksi", found)
         return True
