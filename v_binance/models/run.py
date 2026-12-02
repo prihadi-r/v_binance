@@ -291,6 +291,7 @@ class VBinanceLine(models.Model):
                              ondelete="cascade", index=True)
     symbol_id = fields.Many2one("v_binance.symbol", string="Simbol",
                                 required=True, ondelete="cascade", index=True)
+    symbol_label = fields.Char(related="symbol_id.label", store=True, index=True)
     timeframe_id = fields.Many2one(related="run_id.timeframe_id", store=True, index=True)
     timeframe_code = fields.Char(related="run_id.timeframe_id.code", store=True,
                                  index=True)

@@ -14,6 +14,11 @@ class VBinanceSymbol(models.Model):
     last_price = fields.Float(string="Harga Terakhir", digits=(16, 8))
     vol_24h_m = fields.Float(string="Turnover 24 Jam (juta)", digits=(16, 2))
     last_seen = fields.Datetime(string="Terlihat Terakhir")
+    change_7d_pct = fields.Float(
+        string="Perubahan 7 Hari (%)", digits=(10, 4), aggregator="avg",
+        help="Diisi saat snapshot tren: kenaikan/penurunan harga 7 hari terakhir.")
+    label = fields.Char(string="Label Grafik", compute="_compute_label", store=True,
+                        help="Nama simbol + persentase 7 hari, dipakai sebagai label grafik.")
     line_ids = fields.One2many("v_binance.line", "symbol_id", string="Hasil")
     line_count = fields.Integer(compute="_compute_line_count")
     matched_count = fields.Integer(compute="_compute_line_count")
@@ -26,6 +31,11 @@ class VBinanceSymbol(models.Model):
             ("v_binance_symbol_name_uniq", "unique(name)",
              "Simbol Binance harus unik."),
         ]
+
+    @api.depends("name", "change_7d_pct")
+    def _compute_label(self):
+        for symbol in self:
+            symbol.label = "%s %+.2f%%" % (symbol.name or "", symbol.change_7d_pct or 0.0)
 
     @api.depends("name")
     def _compute_parts(self):

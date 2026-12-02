@@ -427,5 +427,5 @@ def trend_snapshot(client: BinanceClient, end_date, min_turnover: float = 1_000_
     for position, row in enumerate(losers, start=1):
         row.update({"side": "loser", "rank": position})
 
-    return {"date": end_date, "rows": gainers + losers,
+    return {"date": end_date, "rows": gainers + losers, "all": rows,
             "candidates": len(candidates), "evaluated": len(rows)}

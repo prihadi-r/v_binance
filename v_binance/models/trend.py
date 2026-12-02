@@ -32,6 +32,8 @@ class VBinanceTrend(models.Model):
     vol_24h_m = fields.Float(string="Turnover 24 Jam (juta)", digits=(16, 2))
     is_latest = fields.Boolean(string="Snapshot Terakhir", index=True, default=False)
     name = fields.Char(compute="_compute_name", store=True)
+    label = fields.Char(string="Label Grafik", compute="_compute_label", store=True,
+                        help="Simbol + persentase 7 hari untuk label grafik.")
 
     if hasattr(models, "Constraint"):  # Odoo >= 18.1
         _trend_uniq = models.Constraint(
@@ -42,6 +44,11 @@ class VBinanceTrend(models.Model):
             ("v_binance_trend_uniq", "unique(date, symbol_id)",
              "Satu simbol hanya boleh muncul sekali per tanggal."),
         ]
+
+    @api.depends("symbol_id", "change_pct")
+    def _compute_label(self):
+        for row in self:
+            row.label = "%s %+.2f%%" % (row.symbol_id.name or "", row.change_pct or 0.0)
 
     @api.depends("date", "symbol_id", "change_pct")
     def _compute_name(self):
@@ -77,10 +84,14 @@ class VBinanceTrend(models.Model):
             excluded_bases=excluded)
 
         self.search([("date", "=", end_date)]).unlink()
+        evaluated = outcome.get("all") or outcome["rows"]
         symbols = self.env["v_binance.symbol"]._ensure_symbols(
-            [row["symbol"] for row in outcome["rows"]],
-            prices={row["symbol"]: row["close_last"] for row in outcome["rows"]},
-            volumes={row["symbol"]: row["vol_24h_m"] for row in outcome["rows"]})
+            [row["symbol"] for row in evaluated],
+            prices={row["symbol"]: row["close_last"] for row in evaluated},
+            volumes={row["symbol"]: row["vol_24h_m"] for row in evaluated})
+        # simpan % 7 hari ke master simbol -> dipakai label semua grafik
+        for row in evaluated:
+            symbols[row["symbol"]].change_7d_pct = row["change_pct"]
 
         values = [{
             "date": end_date,

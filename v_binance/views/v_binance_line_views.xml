@@ -77,7 +77,7 @@
         <field name="model">v_binance.line</field>
         <field name="arch" type="xml">
             <graph string="Jumlah Sinyal per Simbol" type="bar">
-                <field name="symbol_id" type="row"/>
+                <field name="symbol_label" type="row"/>
             </graph>
         </field>
     </record>
@@ -89,7 +89,7 @@
         <field name="model">v_binance.line</field>
         <field name="arch" type="xml">
             <pivot string="Jumlah Sinyal per Simbol">
-                <field name="symbol_id" type="row"/>
+                <field name="symbol_label" type="row"/>
                 <field name="candle_time" type="col"/>
             </pivot>
         </field>
@@ -135,7 +135,7 @@
         <field name="arch" type="xml">
             <graph string="MACD % — Top 5 Crypto" type="line" stacked="0">
                 <field name="candle_time" type="row" interval="day"/>
-                <field name="symbol_id" type="col"/>
+                <field name="symbol_label" type="col"/>
                 <field name="macd_pct" type="measure"/>
             </graph>
         </field>
@@ -179,7 +179,7 @@
         <field name="model">v_binance.line</field>
         <field name="arch" type="xml">
             <pivot string="Nilai MACD % per Simbol">
-                <field name="symbol_id" type="row"/>
+                <field name="symbol_label" type="row"/>
                 <field name="candle_time" type="col" interval="day"/>
                 <field name="macd_pct" type="measure"/>
             </pivot>

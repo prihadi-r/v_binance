@@ -24,7 +24,7 @@
         <field name="model">v_binance.trend</field>
         <field name="arch" type="xml">
             <graph string="Tren 7 Hari — Kenaikan Terbesar" type="bar" order="DESC">
-                <field name="symbol_id" type="row"/>
+                <field name="label" type="row"/>
                 <field name="change_pct" type="measure"/>
             </graph>
         </field>
@@ -35,7 +35,7 @@
         <field name="model">v_binance.trend</field>
         <field name="arch" type="xml">
             <graph string="Tren 7 Hari — Penurunan Terbesar" type="bar" order="ASC">
-                <field name="symbol_id" type="row"/>
+                <field name="label" type="row"/>
                 <field name="change_pct" type="measure"/>
             </graph>
         </field>
