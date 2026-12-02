@@ -535,9 +535,16 @@ def strong_scan(client: BinanceClient, lookback: int = 5,
             return [adx_ok, metrics["plus_di"] < metrics["minus_di"],
                     metrics["macd_cross_down_bars"] >= 0, metrics["hist"] < 0]
 
-        row = {"symbol": symbol, "flags": {}}
+        row = {"symbol": symbol, "flags": {}, "tf": {}}
         for direction in ("up", "down"):
             scores = {code: conditions(m, direction) for code, m in flags.items()}
+            row["tf"][direction] = {
+                code: {"adx_cross": c[0], "di": c[1], "macd": c[2], "hist": c[3],
+                       "adx_strong": (flags[code]["adx"] >= 20.0
+                                      and flags[code]["adx"] > (flags[code]["adx_prev"] or 0.0)),
+                       "full": all(c)}
+                for code, c in scores.items()
+            }
             row["flags"][direction] = {
                 "score": sum(sum(1 for c in conds if c) for conds in scores.values()),
                 "full": sum(1 for conds in scores.values() if all(conds)),
@@ -564,14 +571,34 @@ def strong_scan(client: BinanceClient, lookback: int = 5,
 
 
 def rank_strong(rows: List[dict], direction: str, top: int = 5,
-                required: int = 0) -> List[dict]:
+                required: int = 0, mode: str = "entry",
+                entry_tf: str = "1D") -> List[dict]:
     """Pilih ``top`` kandidat untuk satu arah.
 
-    Syarat dasar: arah DI sepakat di ketiga TF (``di_aligned``). Bila ``required``
-    > 0, hanya kandidat dengan minimal sekian TF memenuhi seluruh kriteria.
-    Urutan: TF penuh, lalu skor, lalu ADX.
+    ``mode``:
+      * ``entry``  - TF entry (default 1D) harus memenuhi keempat kriteria,
+                     TF lain cukup searah (DI + histogram).
+      * ``strict`` - keempat kriteria harus terpenuhi di semua TF.
+      * ``trend``  - tren berjalan: ADX >= 20 & naik, MACD di sisi arah,
+                     histogram searah, DI searah di semua TF (tanpa syarat tembus).
     """
     picked = [row for row in rows if row["di_aligned"][direction]]
+
+    if mode == "strict":
+        picked = [row for row in picked
+                  if all(row["tf"][direction][code]["full"] for code in STRONG_TIMEFRAMES)]
+    elif mode == "entry":
+        picked = [row for row in picked
+                  if row["tf"][direction][entry_tf]["full"]
+                  and all(row["tf"][direction][code]["di"] and
+                          row["tf"][direction][code]["hist"]
+                          for code in STRONG_TIMEFRAMES)]
+    elif mode == "trend":
+        picked = [row for row in picked
+                  if all(row["tf"][direction][code]["di"] and
+                         row["tf"][direction][code]["hist"]
+                         for code in STRONG_TIMEFRAMES)
+                  and row["tf"][direction][entry_tf]["adx_strong"]]
     if required > 0:
         picked = [row for row in picked
                   if row["flags"][direction]["full"] >= required]

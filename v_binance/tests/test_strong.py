@@ -5,8 +5,14 @@ from odoo.tests import TransactionCase, tagged
 from ..models import scanner
 
 
+def _tf(full=False, di=True, hist=True, macd=False, adx_cross=False, adx_strong=False):
+    return {"full": full, "di": di, "hist": hist, "macd": macd,
+            "adx_cross": adx_cross, "adx_strong": adx_strong}
+
+
 def _row(symbol, adx, up_full=0, up_score=0, down_full=0, down_score=0,
-         aligned=("up", "down")):
+         aligned=("up", "down"), tf=None):
+    tf = tf or {}
     return {
         "symbol": symbol,
         "adx": adx,
@@ -14,6 +20,10 @@ def _row(symbol, adx, up_full=0, up_score=0, down_full=0, down_score=0,
         "flags": {
             "up": {"full": up_full, "score": up_score, "detail": "6H:- 1D:- 1W:-"},
             "down": {"full": down_full, "score": down_score, "detail": "6H:- 1D:- 1W:-"},
+        },
+        "tf": {
+            "up": {c: tf.get(c, _tf()) for c in ("6H", "1D", "1W")},
+            "down": {c: tf.get(c, _tf()) for c in ("6H", "1D", "1W")},
         },
     }
 
@@ -72,21 +82,31 @@ class TestRankStrong(TransactionCase):
         self.assertEqual([r["symbol"] for r in scanner.rank_strong(rows, "down")], ["DOWNONLY"])
 
     def test_order_by_full_then_score_then_adx(self):
+        full = _tf(full=True, macd=True, adx_cross=True)
+        one_d = _tf(full=True, macd=True, adx_cross=True)
         rows = [
-            _row("A", 40, up_full=0, up_score=9),
-            _row("B", 25, up_full=2, up_score=4),
-            _row("C", 35, up_full=2, up_score=6),
-            _row("D", 50, up_full=2, up_score=6),
+            _row("A", 40, up_full=3, up_score=9,
+                 tf={"6H": full, "1D": full, "1W": full}),
+            _row("B", 25, up_full=2, up_score=4, tf={"1D": one_d}),
+            _row("C", 35, up_full=2, up_score=6, tf={"1D": one_d}),
+            _row("D", 50, up_full=2, up_score=6, tf={"1D": one_d}),
         ]
-        picked = scanner.rank_strong(rows, "up", top=4)
-        self.assertEqual([r["symbol"] for r in picked], ["D", "C", "B", "A"])
+        # strict: hanya yang penuh di ketiga TF
+        self.assertEqual([r["symbol"] for r in scanner.rank_strong(rows, "up", mode="strict")],
+                         ["A"])
+        # entry: 1D penuh, TF lain cukup searah -> urut TF penuh, skor, ADX
+        self.assertEqual([r["symbol"] for r in scanner.rank_strong(rows, "up", mode="entry")],
+                         ["D", "C", "B"])
 
     def test_required_full_timeframes(self):
-        rows = [_row("A", 30, up_full=1), _row("B", 30, up_full=3)]
-        self.assertEqual([r["symbol"] for r in scanner.rank_strong(rows, "up", required=2)],
-                         ["B"])
-        self.assertEqual(len(scanner.rank_strong(rows, "up", required=0)), 2)
+        full = _tf(full=True, macd=True, adx_cross=True)
+        rows = [_row("A", 30, up_full=1, tf={"1D": full}),
+                _row("B", 30, up_full=3, tf={"6H": full, "1D": full, "1W": full})]
+        self.assertEqual([r["symbol"] for r in scanner.rank_strong(
+            rows, "up", required=2, mode="strict")], ["B"])
+        self.assertEqual(len(scanner.rank_strong(rows, "up", mode="entry")), 2)
 
     def test_top_limit(self):
-        rows = [_row("S%d" % i, 20 + i, up_score=i) for i in range(10)]
+        full = _tf(full=True, macd=True, adx_cross=True)
+        rows = [_row("S%d" % i, 20 + i, up_score=i, tf={"1D": full}) for i in range(10)]
         self.assertEqual(len(scanner.rank_strong(rows, "up", top=5)), 5)
