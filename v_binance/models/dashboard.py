@@ -11,12 +11,21 @@ dengan id hasil ``env.ref``. Metode ini dipanggil dua kali:
   sehingga setiap upgrade menyusun ulang dashboard dengan id terbaru.
 """
 import logging
+from datetime import timedelta
 
 from xml.sax.saxutils import escape
 
 from odoo import api, models
 
 _logger = logging.getLogger(__name__)
+
+_MONTHS = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun",
+           "Jul", "Agu", "Sep", "Okt", "Nov", "Des"]
+
+
+def _fmt(day):
+    return "%d %s" % (day.day, _MONTHS[day.month - 1])
+
 
 _MATCHED_DOMAIN = "[('matched', '=', True)]"
 _TOP5_DAILY = "[('rank', '<=', 5), ('timeframe_code', '=', '1D')]"
@@ -26,14 +35,37 @@ _TREND_ALL = "[('is_latest', '=', True)]"
 
 # domain wajib ditulis pada atribut <action>: board.BoardAction hanya membaca
 # atribut itu, bukan domain milik record act_window.
-DASHBOARD_LAYOUT = [
-    ("action_v_binance_dash_gainers", "graph", "Tren 7 Hari — Naik", _TREND_GAINERS, None),
-    ("action_v_binance_dash_losers", "graph", "Tren 7 Hari — Turun", _TREND_LOSERS, None),
-    ("action_v_binance_dash_trend_list", "list", "Peringkat Tren 7 Hari", _TREND_ALL, None),
-    ("action_v_binance_dash_macd", "graph", "MACD % Top 5 (1D)", _TOP5_DAILY, None),
-    ("action_v_binance_dash_signals", "graph", "Sinyal per Simbol", _MATCHED_DOMAIN, None),
-    ("action_v_binance_dash_runs", "list", "Scan Terakhir", None, None),
-]
+CHART_TOP = 10          # jumlah batang di dashboard (tabel tetap memuat 50+50)
+
+
+def _period_label(env):
+    trend = env["v_binance.trend"].search([("is_latest", "=", True)], limit=1)
+    if not trend:
+        return ""
+    end = trend.date
+    start = end - timedelta(days=7)
+    return "%s–%s %s" % (_fmt(start), _fmt(end), end.year)
+
+
+def dashboard_layout(env):
+    """Widget dashboard; judul dibuat eksplisit (periode, satuan, jumlah)."""
+    period = _period_label(env)
+    suffix = (" · " + period) if period else ""
+    top = CHART_TOP
+    return [
+        ("action_v_binance_dash_gainers", "graph",
+         "Tren 7 Hari Naik (%%)%s · Top %d" % (suffix, top),
+         "[('is_latest', '=', True), ('side', '=', 'gainer'), ('rank', '<=', %d)]" % top, None),
+        ("action_v_binance_dash_losers", "graph",
+         "Tren 7 Hari Turun (%%)%s · Top %d" % (suffix, top),
+         "[('is_latest', '=', True), ('side', '=', 'loser'), ('rank', '<=', %d)]" % top, None),
+        ("action_v_binance_dash_trend_list", "list",
+         "Peringkat Lengkap: 50 Naik + 50 Turun%s" % suffix,
+         _TREND_ALL, None),
+        ("action_v_binance_dash_macd", "graph", "MACD % Top 5 (1D)", _TOP5_DAILY, None),
+        ("action_v_binance_dash_signals", "graph", "Sinyal per Simbol", _MATCHED_DOMAIN, None),
+        ("action_v_binance_dash_runs", "list", "Scan Terakhir", None, None),
+    ]
 
 
 class VBinanceDashboard(models.AbstractModel):
@@ -50,7 +82,7 @@ class VBinanceDashboard(models.AbstractModel):
 
         columns = {0: [], 1: []}
         found = 0
-        for xmlid, view_mode, label, domain, context in DASHBOARD_LAYOUT:
+        for xmlid, view_mode, label, domain, context in dashboard_layout(self.env):
             try:
                 action = self.env.ref("v_binance.%s" % xmlid)
             except ValueError:

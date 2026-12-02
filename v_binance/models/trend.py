@@ -97,6 +97,11 @@ class VBinanceTrend(models.Model):
         if values:
             self.search([("is_latest", "=", True)]).write({"is_latest": False})
             self.create(values)
+        try:
+            self.env["v_binance.dashboard"].rebuild()
+        except Exception:  # noqa: BLE001 - judul dashboard tidak boleh menggagalkan snapshot
+            _logger.warning("v_binance: gagal menyusun ulang dashboard", exc_info=True)
+
         _logger.info("v_binance trend %s: %d kandidat (%d token saham difilter), "
                      "%d dievaluasi, %d baris", end_date, outcome["candidates"],
                      len(excluded), outcome["evaluated"], len(values))
