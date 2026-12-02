@@ -581,6 +581,8 @@ def rank_strong(rows: List[dict], direction: str, top: int = 5,
       * ``strict`` - keempat kriteria harus terpenuhi di semua TF.
       * ``trend``  - tren berjalan: ADX >= 20 & naik, MACD di sisi arah,
                      histogram searah, DI searah di semua TF (tanpa syarat tembus).
+      * ``loose``  - DI searah di tiga TF, ADX 1D >= 20, MACD 1D di sisi arah
+                     (tanpa syarat tembusan dan tanpa histogram).
     """
     picked = [row for row in rows if row["di_aligned"][direction]]
 
@@ -599,6 +601,12 @@ def rank_strong(rows: List[dict], direction: str, top: int = 5,
                          row["tf"][direction][code]["hist"]
                          for code in STRONG_TIMEFRAMES)
                   and row["tf"][direction][entry_tf]["adx_strong"]]
+    elif mode == "loose":
+        # tren berjalan tanpa syarat tembusan: ADX >= 20 dan MACD di sisi arah
+        picked = [row for row in picked
+                  if (row["adx"] or 0.0) >= 20.0
+                  and ((row["macd"] or 0.0) > 0 if direction == "up"
+                       else (row["macd"] or 0.0) < 0)]
     if required > 0:
         picked = [row for row in picked
                   if row["flags"][direction]["full"] >= required]

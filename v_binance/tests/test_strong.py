@@ -11,11 +11,12 @@ def _tf(full=False, di=True, hist=True, macd=False, adx_cross=False, adx_strong=
 
 
 def _row(symbol, adx, up_full=0, up_score=0, down_full=0, down_score=0,
-         aligned=("up", "down"), tf=None):
+         aligned=("up", "down"), tf=None, macd=0.0):
     tf = tf or {}
     return {
         "symbol": symbol,
         "adx": adx,
+        "macd": macd,
         "di_aligned": {"up": "up" in aligned, "down": "down" in aligned},
         "flags": {
             "up": {"full": up_full, "score": up_score, "detail": "6H:- 1D:- 1W:-"},
@@ -105,6 +106,14 @@ class TestRankStrong(TransactionCase):
         self.assertEqual([r["symbol"] for r in scanner.rank_strong(
             rows, "up", required=2, mode="strict")], ["B"])
         self.assertEqual(len(scanner.rank_strong(rows, "up", mode="entry")), 2)
+
+    def test_loose_mode_needs_strength_and_side(self):
+        rows = [_row("KUAT", 30, macd=1.0), _row("LEMAH", 15, macd=1.0),
+                _row("SALAH", 30, macd=-1.0)]
+        picked = [r["symbol"] for r in scanner.rank_strong(rows, "up", mode="loose")]
+        self.assertEqual(picked, ["KUAT"])
+        self.assertEqual([r["symbol"] for r in scanner.rank_strong(rows, "down", mode="loose")],
+                         ["SALAH"])
 
     def test_top_limit(self):
         full = _tf(full=True, macd=True, adx_cross=True)
