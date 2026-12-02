@@ -274,6 +274,13 @@ class VBinanceRun(models.Model):
             except Exception:  # noqa: BLE001 - satu TF gagal tidak boleh mematikan yang lain
                 _logger.exception("v_binance: cron gagal untuk %s", timeframe.code)
 
+        # peringkat tren 7 hari sekali per hari (idempoten per tanggal)
+        try:
+            with self.env.cr.savepoint():
+                self.env["v_binance.trend"]._ensure_daily_snapshot()
+        except Exception:  # noqa: BLE001
+            _logger.exception("v_binance: snapshot tren gagal")
+
 
 class VBinanceLine(models.Model):
     _name = "v_binance.line"

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-    <!-- Placeholder board; post_init_hook mengisi kolom berisi aksi nyata,
-         karena board hanya menerima id numerik pada atribut name. -->
+    <!-- Placeholder board; post_init_hook / <function> mengisi kolom berisi aksi
+         nyata, karena board hanya menerima id numerik pada atribut name. -->
     <record id="view_v_binance_board_form" model="ir.ui.view">
         <field name="name">v_binance.dashboard</field>
         <field name="model">board.board</field>
@@ -23,7 +23,33 @@
         <field name="context">{'disable_toolbar': True}</field>
     </record>
 
-    <!-- Aksi yang dipasang pada dashboard -->
+    <!-- ===================== aksi yang dipasang di dashboard ================= -->
+    <!-- tren 7 hari -->
+    <record id="action_v_binance_dash_gainers" model="ir.actions.act_window">
+        <field name="name">Tren 7 Hari — Naik</field>
+        <field name="res_model">v_binance.trend</field>
+        <field name="view_mode">graph,list,pivot</field>
+        <field name="view_id" ref="view_v_binance_trend_graph_gainers"/>
+        <field name="domain">[('is_latest', '=', True), ('side', '=', 'gainer')]</field>
+    </record>
+
+    <record id="action_v_binance_dash_losers" model="ir.actions.act_window">
+        <field name="name">Tren 7 Hari — Turun</field>
+        <field name="res_model">v_binance.trend</field>
+        <field name="view_mode">graph,list,pivot</field>
+        <field name="view_id" ref="view_v_binance_trend_graph_losers"/>
+        <field name="domain">[('is_latest', '=', True), ('side', '=', 'loser')]</field>
+    </record>
+
+    <record id="action_v_binance_dash_trend_list" model="ir.actions.act_window">
+        <field name="name">Peringkat Tren 7 Hari</field>
+        <field name="res_model">v_binance.trend</field>
+        <field name="view_mode">list,graph</field>
+        <field name="view_id" ref="view_v_binance_trend_list"/>
+        <field name="domain">[('is_latest', '=', True)]</field>
+    </record>
+
+    <!-- sinyal & MACD -->
     <record id="action_v_binance_dash_signals" model="ir.actions.act_window">
         <field name="name">Sinyal per Simbol</field>
         <field name="res_model">v_binance.line</field>
@@ -40,36 +66,6 @@
         <field name="view_id" ref="view_v_binance_line_graph_top_macd"/>
     </record>
 
-    <record id="action_v_binance_dash_dmi_plus" model="ir.actions.act_window">
-        <field name="name">DMI +DI Top 5</field>
-        <field name="res_model">v_binance.line</field>
-        <field name="view_mode">graph,pivot,list</field>
-        <field name="view_id" ref="view_v_binance_line_graph_top_dmi"/>
-        <field name="context">{'graph_measure': 'plus_di'}</field>
-    </record>
-
-    <record id="action_v_binance_dash_dmi_minus" model="ir.actions.act_window">
-        <field name="name">DMI -DI Top 5</field>
-        <field name="res_model">v_binance.line</field>
-        <field name="view_mode">graph,pivot,list</field>
-        <field name="view_id" ref="view_v_binance_line_graph_top_dmi"/>
-        <field name="context">{'graph_measure': 'minus_di'}</field>
-    </record>
-
-    <record id="action_v_binance_dash_values" model="ir.actions.act_window">
-        <field name="name">Nilai MACD % per Simbol</field>
-        <field name="res_model">v_binance.line</field>
-        <field name="view_mode">pivot,graph,list</field>
-        <field name="view_id" ref="view_v_binance_line_pivot_values"/>
-    </record>
-
-    <record id="action_v_binance_dash_timeframes" model="ir.actions.act_window">
-        <field name="name">Sinyal per Timeframe</field>
-        <field name="res_model">v_binance.run</field>
-        <field name="view_mode">graph,pivot,list</field>
-        <field name="view_id" ref="view_v_binance_run_graph_timeframe"/>
-    </record>
-
     <record id="action_v_binance_dash_runs" model="ir.actions.act_window">
         <field name="name">Scan Terakhir</field>
         <field name="res_model">v_binance.run</field>
@@ -77,14 +73,6 @@
         <field name="view_id" ref="view_v_binance_run_list"/>
         <field name="limit">12</field>
         <field name="context">{'search_default_group_timeframe': 0}</field>
-    </record>
-
-    <record id="action_v_binance_dash_pivot" model="ir.actions.act_window">
-        <field name="name">Pivot Sinyal</field>
-        <field name="res_model">v_binance.line</field>
-        <field name="view_mode">pivot,graph,list</field>
-        <field name="view_id" ref="view_v_binance_line_pivot"/>
-        <field name="domain">[('matched', '=', True)]</field>
     </record>
 
     <!-- disusun ulang setiap modul dimuat/upgrade, memakai id aksi terbaru -->

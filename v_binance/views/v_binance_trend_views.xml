@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_v_binance_trend_list" model="ir.ui.view">
+        <field name="name">v_binance.trend.list</field>
+        <field name="model">v_binance.trend</field>
+        <field name="arch" type="xml">
+            <list string="Peringkat Tren 7 Hari" decoration-success="change_pct &gt; 0"
+                  decoration-danger="change_pct &lt; 0">
+                <field name="date"/>
+                <field name="side"/>
+                <field name="rank"/>
+                <field name="symbol_id"/>
+                <field name="change_pct"/>
+                <field name="close_first"/>
+                <field name="close_last"/>
+                <field name="vol_24h_m"/>
+                <field name="bars" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_v_binance_trend_graph_gainers" model="ir.ui.view">
+        <field name="name">v_binance.trend.graph.gainers</field>
+        <field name="model">v_binance.trend</field>
+        <field name="arch" type="xml">
+            <graph string="Tren 7 Hari — Kenaikan Terbesar" type="bar" order="DESC">
+                <field name="symbol_id" type="row"/>
+                <field name="change_pct" type="measure"/>
+            </graph>
+        </field>
+    </record>
+
+    <record id="view_v_binance_trend_graph_losers" model="ir.ui.view">
+        <field name="name">v_binance.trend.graph.losers</field>
+        <field name="model">v_binance.trend</field>
+        <field name="arch" type="xml">
+            <graph string="Tren 7 Hari — Penurunan Terbesar" type="bar" order="ASC">
+                <field name="symbol_id" type="row"/>
+                <field name="change_pct" type="measure"/>
+            </graph>
+        </field>
+    </record>
+
+    <record id="view_v_binance_trend_search" model="ir.ui.view">
+        <field name="name">v_binance.trend.search</field>
+        <field name="model">v_binance.trend</field>
+        <field name="arch" type="xml">
+            <search string="Tren 7 Hari">
+                <field name="symbol_id"/>
+                <field name="date"/>
+                <filter name="filter_latest" string="Snapshot Terakhir"
+                        domain="[('is_latest', '=', True)]"/>
+                <separator/>
+                <filter name="filter_gainer" string="Naik" domain="[('side', '=', 'gainer')]"/>
+                <filter name="filter_loser" string="Turun" domain="[('side', '=', 'loser')]"/>
+                <group expand="0" string="Grup">
+                    <filter name="group_date" string="Tanggal" context="{'group_by': 'date'}"/>
+                    <filter name="group_side" string="Arah" context="{'group_by': 'side'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_v_binance_trend_gainers" model="ir.actions.act_window">
+        <field name="name">Tren 7 Hari — Naik</field>
+        <field name="res_model">v_binance.trend</field>
+        <field name="view_mode">graph,list,pivot</field>
+        <field name="view_id" ref="view_v_binance_trend_graph_gainers"/>
+        <field name="search_view_id" ref="view_v_binance_trend_search"/>
+        <field name="domain">[('is_latest', '=', True), ('side', '=', 'gainer')]</field>
+    </record>
+
+    <record id="action_v_binance_trend_losers" model="ir.actions.act_window">
+        <field name="name">Tren 7 Hari — Turun</field>
+        <field name="res_model">v_binance.trend</field>
+        <field name="view_mode">graph,list,pivot</field>
+        <field name="view_id" ref="view_v_binance_trend_graph_losers"/>
+        <field name="search_view_id" ref="view_v_binance_trend_search"/>
+        <field name="domain">[('is_latest', '=', True), ('side', '=', 'loser')]</field>
+    </record>
+
+    <record id="action_v_binance_trend_list" model="ir.actions.act_window">
+        <field name="name">Peringkat Tren 7 Hari</field>
+        <field name="res_model">v_binance.trend</field>
+        <field name="view_mode">list,graph,pivot</field>
+        <field name="view_id" ref="view_v_binance_trend_list"/>
+        <field name="search_view_id" ref="view_v_binance_trend_search"/>
+        <field name="domain">[('is_latest', '=', True)]</field>
+    </record>
+</odoo>

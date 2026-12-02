@@ -16,14 +16,17 @@
     <menuitem id="menu_v_binance_macd" name="MACD % Top 5"
               parent="menu_v_binance_analysis" sequence="10"
               action="action_v_binance_top5_macd"/>
-    <menuitem id="menu_v_binance_dmi_plus" name="DMI +DI Top 5"
-              parent="menu_v_binance_analysis" sequence="15"
-              action="action_v_binance_top5_dmi"/>
-    <menuitem id="menu_v_binance_dmi_minus" name="DMI -DI Top 5"
-              parent="menu_v_binance_analysis" sequence="18"
-              action="action_v_binance_top5_dmi_minus"/>
-    <menuitem id="menu_v_binance_pivot" name="Nilai MACD % per Simbol"
+    <menuitem id="menu_v_binance_trend_gainers" name="Tren 7 Hari — Naik"
               parent="menu_v_binance_analysis" sequence="20"
+              action="action_v_binance_trend_gainers"/>
+    <menuitem id="menu_v_binance_trend_losers" name="Tren 7 Hari — Turun"
+              parent="menu_v_binance_analysis" sequence="25"
+              action="action_v_binance_trend_losers"/>
+    <menuitem id="menu_v_binance_trend_list" name="Peringkat Tren 7 Hari"
+              parent="menu_v_binance_analysis" sequence="30"
+              action="action_v_binance_trend_list"/>
+    <menuitem id="menu_v_binance_pivot" name="Nilai MACD % per Simbol"
+              parent="menu_v_binance_analysis" sequence="40"
               action="action_v_binance_line_values"/>
 
     <menuitem id="menu_v_binance_runs" name="Scan"

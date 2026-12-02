@@ -321,3 +321,77 @@ def backfill(client: BinanceClient, cfg: dict, now_ms: int, candles_count: int,
             })
             snapshots.setdefault(closed[index]["open_time"], []).append(metrics)
     return snapshots
+
+
+# ----------------------------------------------------------------- tren 7 hari
+TREND_PERIOD = 7          # jumlah candle harian untuk perhitungan perubahan
+TREND_MIN_BARS = 30       # riwayat minimum agar koin layak diperingkat
+
+
+def trend_snapshot(client: BinanceClient, end_date, min_turnover: float = 1_000_000.0,
+                   top_n: int = 50, max_workers: int = 8) -> dict:
+    """Peringkat perubahan harga ``TREND_PERIOD`` hari, berakhir di ``end_date``.
+
+    Kandidat: pair USDT yang tidak masuk daftar hitam, turnover 24 jam >=
+    ``min_turnover``, dan punya >= ``TREND_MIN_BARS`` candle harian.
+    Hasil: ``{"date": date, "rows": [...]}`` dengan ``side`` gainer/loser dan
+    ``rank`` 1..top_n per sisi.
+    """
+    from concurrent.futures import ThreadPoolExecutor
+
+    end_ms = int((datetime.combine(end_date, datetime.min.time())
+                  .replace(tzinfo=timezone.utc) + timedelta(days=1)).timestamp() * 1000)
+    now_ms = client.server_time_ms()
+
+    tickers = client.tickers_24h()
+    candidates = []
+    for ticker in tickers:
+        symbol = ticker.get("symbol", "")
+        if not is_tradable(symbol):
+            continue
+        try:
+            volume = float(ticker.get("quoteVolume") or 0.0)
+        except (TypeError, ValueError):
+            continue
+        if volume >= min_turnover:
+            candidates.append({"symbol": symbol, "quote_volume": volume})
+
+    def work(item):
+        try:
+            raw = client.klines(item["symbol"], "1d", 40)
+        except BinanceError:
+            return None
+        closed = [parse_kline(r) for r in raw
+                  if int(r[6]) < now_ms and int(r[0]) < end_ms]
+        if len(closed) < TREND_MIN_BARS:
+            return None
+        closes = [c["close"] for c in closed]
+        first, last = closes[-1 - TREND_PERIOD], closes[-1]
+        if first <= 0:
+            return None
+        return {
+            "symbol": item["symbol"],
+            "change_pct": (last / first - 1.0) * 100.0,
+            "close_first": first,
+            "close_last": last,
+            "bars": len(closed),
+            "vol_24h_m": item["quote_volume"] / 1e6,
+        }
+
+    rows = []
+    with ThreadPoolExecutor(max_workers=max_workers) as pool:
+        for result in pool.map(work, candidates):
+            if result:
+                rows.append(result)
+
+    rows.sort(key=lambda r: r["change_pct"], reverse=True)
+    gainers = rows[:top_n]
+    losers = sorted(rows, key=lambda r: r["change_pct"])[:top_n]
+
+    for position, row in enumerate(gainers, start=1):
+        row.update({"side": "gainer", "rank": position})
+    for position, row in enumerate(losers, start=1):
+        row.update({"side": "loser", "rank": position})
+
+    return {"date": end_date, "rows": gainers + losers,
+            "candidates": len(candidates), "evaluated": len(rows)}

@@ -20,17 +20,18 @@ _logger = logging.getLogger(__name__)
 
 _MATCHED_DOMAIN = "[('matched', '=', True)]"
 _TOP5_DAILY = "[('rank', '<=', 5), ('timeframe_code', '=', '1D')]"
-_CTX_PLUS = "{'graph_measure': 'plus_di'}"
-_CTX_MINUS = "{'graph_measure': 'minus_di'}"
+_TREND_GAINERS = "[('is_latest', '=', True), ('side', '=', 'gainer')]"
+_TREND_LOSERS = "[('is_latest', '=', True), ('side', '=', 'loser')]"
+_TREND_ALL = "[('is_latest', '=', True)]"
 
 # domain wajib ditulis pada atribut <action>: board.BoardAction hanya membaca
 # atribut itu, bukan domain milik record act_window.
 DASHBOARD_LAYOUT = [
-    ("action_v_binance_dash_signals", "graph", "Sinyal per Simbol", _MATCHED_DOMAIN, None),
+    ("action_v_binance_dash_gainers", "graph", "Tren 7 Hari — Naik", _TREND_GAINERS, None),
+    ("action_v_binance_dash_losers", "graph", "Tren 7 Hari — Turun", _TREND_LOSERS, None),
+    ("action_v_binance_dash_trend_list", "list", "Peringkat Tren 7 Hari", _TREND_ALL, None),
     ("action_v_binance_dash_macd", "graph", "MACD % Top 5 (1D)", _TOP5_DAILY, None),
-    ("action_v_binance_dash_dmi_plus", "graph", "DMI +DI Top 5 (1D)", _TOP5_DAILY, _CTX_PLUS),
-    ("action_v_binance_dash_dmi_minus", "graph", "DMI -DI Top 5 (1D)", _TOP5_DAILY, _CTX_MINUS),
-    ("action_v_binance_dash_values", "pivot", "Nilai MACD % per Simbol", _TOP5_DAILY, None),
+    ("action_v_binance_dash_signals", "graph", "Sinyal per Simbol", _MATCHED_DOMAIN, None),
     ("action_v_binance_dash_runs", "list", "Scan Terakhir", None, None),
 ]
 
