@@ -128,5 +128,10 @@ class VBinanceStrong(models.Model):
         return len(values)
 
     @api.model
+    def action_probe(self):
+        """Penanda versi kode: dipakai untuk memastikan modul baru sudah termuat."""
+        return "strong-v2-own-universe"
+
+    @api.model
     def action_run_snapshot(self):
         return {"created": self._run_snapshot()}
