@@ -7,11 +7,11 @@
             <list string="Peringkat Tren 7 Hari" decoration-success="change_pct &gt; 0"
                   decoration-danger="change_pct &lt; 0">
                 <field name="rank"/>
-                <field name="symbol_id"/>
                 <field name="change_pct"/>
-                <field name="close_first"/>
-                <field name="close_last"/>
-                <field name="vol_24h_m"/>
+                <field name="symbol_id"/>
+                <field name="close_first" optional="hide"/>
+                <field name="close_last" optional="hide"/>
+                <field name="vol_24h_m" optional="hide"/>
                 <field name="date" optional="hide"/>
                 <field name="side" optional="hide"/>
                 <field name="bars" optional="hide"/>

@@ -105,7 +105,9 @@ class VBinanceDashboard(models.AbstractModel):
             except ValueError:
                 continue
             domain_attr = (' domain="%s"' % escape(domain)) if domain else ""
-            context_attr = (' context="%s"' % escape(context)) if context else ""
+            # context="{}" selalu ditulis: board menyimpan atribut ini apa adanya,
+            # dan "null" membuat makeContext() gagal saat dashboard dimuat ulang.
+            context_attr = ' context="%s"' % escape(context or "{}")
             columns[column % 2].append(
                 '<action name="%d" string="%s" view_mode="%s"%s%s/>'
                 % (action.id, label, view_mode, domain_attr, context_attr))
