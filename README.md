@@ -266,7 +266,7 @@ langsung ke `data-api.binance.vision`. Ringkasnya:
 
 ## Lisensi
 
-Dirilis di bawah [GNU LGPL-3.0](https://www.gnu.org/licenses/lgpl-3.0).
+Dirilis di bawah [GNU LGPL-3.0](LICENSE) — teks lengkap ada di [`LICENSE`](LICENSE).
 `binance_original.py` disertakan sebagai bahan review dan hak cipta tetap pada penulis aslinya.
 
 ## Topik repositori
