@@ -18,10 +18,14 @@ class VBinanceSymbol(models.Model):
     line_count = fields.Integer(compute="_compute_line_count")
     matched_count = fields.Integer(compute="_compute_line_count")
 
-    _sql_constraints = [
-        ("v_binance_symbol_name_uniq", "unique(name)",
-         "Simbol Binance harus unik."),
-    ]
+    if hasattr(models, "Constraint"):  # Odoo >= 18.1
+        _name_uniq = models.Constraint(
+            "UNIQUE (name)", "Simbol Binance harus unik.")
+    else:  # Odoo 18.0
+        _sql_constraints = [
+            ("v_binance_symbol_name_uniq", "unique(name)",
+             "Simbol Binance harus unik."),
+        ]
 
     @api.depends("name")
     def _compute_parts(self):

@@ -58,10 +58,14 @@ class VBinanceTimeframe(models.Model):
     next_candle = fields.Datetime(string="Candle Berikutnya", compute="_compute_next_candle")
     last_matched = fields.Char(string="Sinyal Terakhir", compute="_compute_statistics")
 
-    _sql_constraints = [
-        ("v_binance_timeframe_code_uniq", "unique(code)",
-         "Kode timeframe harus unik."),
-    ]
+    if hasattr(models, "Constraint"):  # Odoo >= 18.1
+        _code_uniq = models.Constraint(
+            "UNIQUE (code)", "Kode timeframe harus unik.")
+    else:  # Odoo 18.0
+        _sql_constraints = [
+            ("v_binance_timeframe_code_uniq", "unique(code)",
+             "Kode timeframe harus unik."),
+        ]
 
     # ------------------------------------------------------------ computed
     def _compute_last_run(self):

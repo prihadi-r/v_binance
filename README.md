@@ -6,7 +6,7 @@ Struktur: judul → badge → deskripsi singkat → gambar → daftar isi → is
 
 # Binance Multi-Timeframe Scanner untuk Odoo
 
-[![Odoo](https://img.shields.io/badge/Odoo-18.0-875A7B?logo=odoo&logoColor=white)](https://www.odoo.com)
+[![Odoo](https://img.shields.io/badge/Odoo-18.2-875A7B?logo=odoo&logoColor=white)](https://www.odoo.com)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-15-4169E1?logo=postgresql&logoColor=white)](https://www.postgresql.org)
 [![License](https://img.shields.io/badge/License-LGPL--3-blue.svg)](https://www.gnu.org/licenses/lgpl-3.0)
@@ -149,6 +149,11 @@ sehingga bisa diuji tanpa database. Lapisan ORM hanya menyimpan hasil.
 Prasyarat: Odoo 18 dan modul `board` (ikut terpasang sebagai dependensi). Tidak perlu API key —
 Binance market data bersifat publik.
 
+> **Versi modul harus sama dengan serie server.** Odoo menolak modul yang prefix versinya
+> berbeda: `18.0.1.0.0` hanya terpasang di 18.0, `18.2.1.0.0` hanya di 18.2. Kalau Odoo
+> menandai modul sebagai *uninstallable*, hampir selalu ini sebabnya. Ubah angka `18.x` pertama
+> di `v_binance/__manifest__.py` sesuai server (`odoo-bin --version`).
+
 ```bash
 # 1. salin modul ke salah satu direktori di addons_path
 cp -r v_binance /path/ke/addons/
@@ -278,8 +283,8 @@ gh repo edit --add-topic odoo,odoo18,binance,cryptocurrency,technical-analysis,m
 Untuk merilis versi, gunakan tag yang mengikuti versi modul:
 
 ```bash
-git tag -a v18.0.1.0.0 -m "v_binance 18.0.1.0.0"
-git push origin v18.0.1.0.0
+git tag -a v18.2.1.0.0 -m "v_binance 18.2.1.0.0"
+git push origin v18.2.1.0.0
 ```
 
 Badge rilis opsional (aktif setelah repo publik):

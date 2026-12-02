@@ -45,10 +45,15 @@ class VBinanceRun(models.Model):
     line_ids = fields.One2many("v_binance.line", "run_id", string="Hasil Simbol")
     company_id = fields.Many2one("res.company", default=lambda self: self.env.company)
 
-    _sql_constraints = [
-        ("v_binance_run_candle_uniq", "unique(timeframe_id, candle_time)",
-         "Satu candle hanya boleh dipindai sekali per timeframe."),
-    ]
+    if hasattr(models, "Constraint"):  # Odoo >= 18.1
+        _candle_uniq = models.Constraint(
+            "UNIQUE (timeframe_id, candle_time)",
+            "Satu candle hanya boleh dipindai sekali per timeframe.")
+    else:  # Odoo 18.0
+        _sql_constraints = [
+            ("v_binance_run_candle_uniq", "unique(timeframe_id, candle_time)",
+             "Satu candle hanya boleh dipindai sekali per timeframe."),
+        ]
 
     @api.depends("timeframe_code", "candle_time")
     def _compute_name(self):
