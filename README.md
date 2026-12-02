@@ -71,6 +71,8 @@ Analisis lengkap beserta angka pengukurannya ada di [`REVIEW.md`](REVIEW.md).
   token saham/ETF.
 - **Persentase pada nama koin** di semua grafik (`EULUSDT +63.10%`), bukan hanya di tooltip.
 - **Dashboard 6 widget**: dua grafik tren, dua tabel peringkat, MACD Top 5, dan riwayat scan.
+- **Dashboard Sinyal Kuat**: 5 uptrend + 5 downtrend dari aturan ADX/DI/MACD/histogram,
+  dengan tiga tingkat ketat (`entry`, `trend`, `loose`) yang bisa dipilih lewat parameter.
 - **Cron 15 menit** yang idempoten; satu candle hanya dipindai sekali per timeframe.
 - **Backfill sampai tanggal tertentu** (default kemarin) untuk mengisi deret waktu.
 - **Tanpa dependensi tambahan** — indikator ditulis murni Python; tidak butuh pandas/numpy.
@@ -205,6 +207,8 @@ Atau `./install_v_binance.sh NAMA_DB` (deteksi service/config/addons_path otomat
 | **Simbol** | Master simbol, harga terakhir, perubahan 7 hari, jumlah sinyal |
 | **Konfigurasi ▸ Timeframe** | Ambang per TF, **Scan Sekarang**, **Backfill** |
 
+![Dashboard Sinyal Kuat](screenshots/sinyal-kuat.png)
+
 ![Sinyal per simbol](screenshots/sinyal.png)
 
 Alur singkat:
@@ -223,6 +227,9 @@ Alur singkat:
 | `v_binance.trend_min_turnover` | `1000000` | Turnover 24 jam minimum agar koin masuk peringkat tren |
 | `v_binance.trend_top` | `50` | Jumlah koin per sisi (naik & turun) |
 | `v_binance.stock_bases` | (cache) | Daftar token saham/ETF dari tag `bStocks`, diperbarui tiap 7 hari |
+| `v_binance.strong_mode` | `entry` | `entry` (1D penuh + 6H/1W searah), `trend`, atau `loose` |
+| `v_binance.strong_universe` | `200` | Jumlah koin yang dipindai untuk sinyal kuat |
+| `v_binance.strong_min_turnover` | `1000000` | Turnover 24 jam minimum kandidat sinyal kuat |
 
 Parameter timeframe (ambang, `min_bars`, jumlah simbol, buffer) ada di record
 `v_binance.timeframe` dan bisa diedit langsung di list view.
