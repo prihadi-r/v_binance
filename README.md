@@ -283,8 +283,8 @@ gh repo edit --add-topic odoo,odoo18,binance,cryptocurrency,technical-analysis,m
 Untuk merilis versi, gunakan tag yang mengikuti versi modul:
 
 ```bash
-git tag -a v18.2.1.0.0 -m "v_binance 18.2.1.0.0"
-git push origin v18.2.1.0.0
+git tag -a v18.2.1.9.0 -m "v_binance 18.2.1.9.0"
+git push origin v18.2.1.9.0
 ```
 
 Badge rilis opsional (aktif setelah repo publik):
