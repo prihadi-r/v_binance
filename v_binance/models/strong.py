@@ -16,6 +16,8 @@ from datetime import timedelta
 
 from odoo import api, fields, models
 
+from . import scanner
+
 _logger = logging.getLogger(__name__)
 
 REQUIRED_TIMEFRAMES = ("6H", "1D", "1W")
@@ -94,8 +96,10 @@ class VBinanceStrong(models.Model):
                 client, lookback=cfg["lookback"],
                 min_turnover=cfg["min_turnover"], universe=cfg["universe"],
                 excluded_bases=stock_bases)
-        except Exception as exc:  # noqa: BLE001 - cron tidak boleh mati
-            _logger.warning("v_binance strong: gagal memindai (%s)", exc)
+        except Exception:  # noqa: BLE001 - cron tidak boleh mati
+            _logger.exception("v_binance strong: gagal memindai")
+            # jangan biarkan hasil lama tampil seolah masih berlaku
+            self.search([("is_latest", "=", True)]).write({"is_latest": False})
             return 0
 
         date = next((row.get("date") for row in rows if row.get("date")), None)
