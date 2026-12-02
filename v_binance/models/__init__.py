@@ -5,6 +5,7 @@ from . import scanner
 from . import timeframe
 from . import symbol
 from . import run
+from . import board_patch
 from . import trend
 from . import dashboard
 from . import backfill_wizard

@@ -52,19 +52,20 @@ def dashboard_layout(env):
     period = _period_label(env)
     suffix = (" · " + period) if period else ""
     top = CHART_TOP
+    # (kolom, xmlid, view_mode, label, domain, context)
     return [
-        ("action_v_binance_dash_gainers", "graph",
+        (0, "action_v_binance_dash_gainers", "graph",
          "Tren 7 Hari Naik (%%)%s · Top %d" % (suffix, top),
          "[('is_latest', '=', True), ('side', '=', 'gainer'), ('rank', '<=', %d)]" % top, None),
-        ("action_v_binance_dash_losers", "graph",
+        (1, "action_v_binance_dash_losers", "graph",
          "Tren 7 Hari Turun (%%)%s · Top %d" % (suffix, top),
          "[('is_latest', '=', True), ('side', '=', 'loser'), ('rank', '<=', %d)]" % top, None),
-        ("action_v_binance_dash_trend_list", "list",
-         "Peringkat Lengkap: 50 Naik + 50 Turun%s" % suffix,
-         _TREND_ALL, None),
-        ("action_v_binance_dash_macd", "graph", "MACD % Top 5 (1D)", _TOP5_DAILY, None),
-        ("action_v_binance_dash_signals", "graph", "Sinyal per Simbol", _MATCHED_DOMAIN, None),
-        ("action_v_binance_dash_runs", "list", "Scan Terakhir", None, None),
+        (0, "action_v_binance_dash_gainers_list", "list",
+         "Peringkat 50 Naik (lengkap)%s" % suffix, _TREND_GAINERS, None),
+        (1, "action_v_binance_dash_losers_list", "list",
+         "Peringkat 50 Turun (lengkap)%s" % suffix, _TREND_LOSERS, None),
+        (0, "action_v_binance_dash_macd", "graph", "MACD % Top 5 (1D)", _TOP5_DAILY, None),
+        (1, "action_v_binance_dash_runs", "list", "Scan Terakhir", None, None),
     ]
 
 
@@ -82,14 +83,14 @@ class VBinanceDashboard(models.AbstractModel):
 
         columns = {0: [], 1: []}
         found = 0
-        for xmlid, view_mode, label, domain, context in dashboard_layout(self.env):
+        for column, xmlid, view_mode, label, domain, context in dashboard_layout(self.env):
             try:
                 action = self.env.ref("v_binance.%s" % xmlid)
             except ValueError:
                 continue
             domain_attr = (' domain="%s"' % escape(domain)) if domain else ""
             context_attr = (' context="%s"' % escape(context)) if context else ""
-            columns[found % 2].append(
+            columns[column % 2].append(
                 '<action name="%d" string="%s" view_mode="%s"%s%s/>'
                 % (action.id, label, view_mode, domain_attr, context_attr))
             found += 1
