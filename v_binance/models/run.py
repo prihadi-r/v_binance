@@ -296,9 +296,9 @@ class VBinanceLine(models.Model):
                             help="100 * MACD / harga; skala bebas harga. "
                                  "Agregasi rata-rata agar grafik menampilkan nilai asli.")
     macd_signal = fields.Float(string="MACD Signal", digits=(16, 8))
-    adx = fields.Float(string="ADX", digits=(8, 2), aggregator="avg")
-    plus_di = fields.Float(string="+DI", digits=(8, 2), aggregator="avg")
-    minus_di = fields.Float(string="-DI", digits=(8, 2), aggregator="avg")
+    adx = fields.Float(string="ADX", digits=(8, 4), aggregator="avg")
+    plus_di = fields.Float(string="+DI", digits=(8, 4), aggregator="avg")
+    minus_di = fields.Float(string="-DI", digits=(8, 4), aggregator="avg")
     signal_up = fields.Boolean(string="Signal Naik")
     adx_up = fields.Boolean(string="ADX Naik")
     macd_ok = fields.Boolean(string="MACD Lolos")
