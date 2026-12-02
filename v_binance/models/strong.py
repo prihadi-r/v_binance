@@ -137,7 +137,7 @@ class VBinanceStrong(models.Model):
     @api.model
     def action_probe(self):
         """Penanda versi kode: dipakai untuk memastikan modul baru sudah termuat."""
-        return "strong-v8-hist"
+        return "strong-v9-settings"
 
     @api.model
     def action_run_snapshot(self):

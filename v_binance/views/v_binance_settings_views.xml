@@ -55,7 +55,6 @@
         <field name="name">Pengaturan Binance</field>
         <field name="res_model">res.config.settings</field>
         <field name="view_mode">form</field>
-        <field name="target">inline</field>
     </record>
 
     <menuitem id="menu_v_binance_settings" name="Pengaturan Binance"
