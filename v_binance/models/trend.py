@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 import logging
+import time
 from datetime import datetime, timedelta, timezone
 
 from odoo import api, fields, models
@@ -68,10 +69,12 @@ class VBinanceTrend(models.Model):
             end_date = end_date.date()
 
         client = self.env["v_binance.run"]._client()
+        excluded = self._stock_bases()
         outcome = scanner.trend_snapshot(
             client, end_date,
             min_turnover=min_turnover or cfg["min_turnover"],
-            top_n=top_n or cfg["top_n"])
+            top_n=top_n or cfg["top_n"],
+            excluded_bases=excluded)
 
         self.search([("date", "=", end_date)]).unlink()
         symbols = self.env["v_binance.symbol"]._ensure_symbols(
@@ -94,9 +97,30 @@ class VBinanceTrend(models.Model):
         if values:
             self.search([("is_latest", "=", True)]).write({"is_latest": False})
             self.create(values)
-        _logger.info("v_binance trend %s: %d kandidat, %d dievaluasi, %d baris",
-                     end_date, outcome["candidates"], outcome["evaluated"], len(values))
+        _logger.info("v_binance trend %s: %d kandidat (%d token saham difilter), "
+                     "%d dievaluasi, %d baris", end_date, outcome["candidates"],
+                     len(excluded), outcome["evaluated"], len(values))
         return len(values)
+
+    @api.model
+    def _stock_bases(self):
+        """Base token saham/ETF (tag bStocks), di-cache di ir.config_parameter."""
+        params = self.env["ir.config_parameter"].sudo()
+        cached = params.get_param("v_binance.stock_bases") or ""
+        stamp = float(params.get_param("v_binance.stock_bases_ts") or 0)
+        if cached and time.time() - stamp < 7 * 86400:
+            return set(filter(None, cached.split(",")))
+        bases = scanner.fetch_stock_bases()
+        if bases:
+            params.set_param("v_binance.stock_bases", ",".join(sorted(bases)))
+            params.set_param("v_binance.stock_bases_ts", str(int(time.time())))
+            return bases
+        return set(filter(None, cached.split(",")))
+
+    @api.model
+    def action_stock_bases(self):
+        """Daftar base token saham yang difilter (untuk pemeriksaan)."""
+        return sorted(self._stock_bases())
 
     @api.model
     def action_run_snapshot(self, end_date=None):

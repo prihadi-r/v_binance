@@ -83,6 +83,12 @@ class TestTrendSnapshot(TransactionCase):
             min_turnover=20_000_000, top_n=10)
         self.assertEqual(outcome["rows"], [])
 
+    def test_stock_tokens_are_excluded(self):
+        outcome = scanner.trend_snapshot(
+            FakeClient({"NVDABUSDT": 30.0, "AAAUSDT": 5.0}), END_DATE,
+            top_n=10, excluded_bases={"NVDAB"})
+        self.assertEqual([r["symbol"] for r in outcome["rows"]], ["AAAUSDT"])
+
     def test_short_history_is_skipped(self):
         client = FakeClient({"AAAUSDT": 5.0})
         original = client.klines

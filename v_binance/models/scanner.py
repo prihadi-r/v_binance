@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import logging
 import time
+
+import requests
 from datetime import datetime, timedelta, timezone
 from typing import Dict, Iterable, List, Optional
 
@@ -324,12 +326,42 @@ def backfill(client: BinanceClient, cfg: dict, now_ms: int, candles_count: int,
 
 
 # ----------------------------------------------------------------- tren 7 hari
+PRODUCT_URL = ("https://www.binance.com/bapi/asset/v2/public/asset-service/"
+               "product/get-products?includeEtf=true")
+
+
+def fetch_stock_bases(timeout: int = 20) -> set:
+    """Base asset yang merupakan token saham/ETF (tag ``bStocks``).
+
+    Binance tidak menandai ini di API pasar, jadi daftarnya diambil dari API
+    produk. Mengembalikan set kosong bila gagal (pemanggil memakai cache).
+    """
+    try:
+        response = requests.get(
+            PRODUCT_URL, timeout=timeout,
+            headers={"Accept": "application/json",
+                     "User-Agent": "v_binance-odoo/1.0"})
+        response.raise_for_status()
+        payload = response.json()
+    except Exception:  # noqa: BLE001 - tanpa daftar stok pun tetap jalan
+        _logger.warning("v_binance: gagal mengambil daftar token saham")
+        return set()
+    bases = set()
+    for item in payload.get("data") or []:
+        if "bStocks" in (item.get("tags") or []):
+            base = item.get("b") or ""
+            if base:
+                bases.add(base)
+    return bases
+
+
 TREND_PERIOD = 7          # jumlah candle harian untuk perhitungan perubahan
 TREND_MIN_BARS = 30       # riwayat minimum agar koin layak diperingkat
 
 
 def trend_snapshot(client: BinanceClient, end_date, min_turnover: float = 1_000_000.0,
-                   top_n: int = 50, max_workers: int = 8) -> dict:
+                   top_n: int = 50, max_workers: int = 8,
+                   excluded_bases: Iterable[str] = ()) -> dict:
     """Peringkat perubahan harga ``TREND_PERIOD`` hari, berakhir di ``end_date``.
 
     Kandidat: pair USDT yang tidak masuk daftar hitam, turnover 24 jam >=
@@ -348,6 +380,8 @@ def trend_snapshot(client: BinanceClient, end_date, min_turnover: float = 1_000_
     for ticker in tickers:
         symbol = ticker.get("symbol", "")
         if not is_tradable(symbol):
+            continue
+        if symbol[:-len(QUOTE_ASSET)] in excluded_bases:
             continue
         try:
             volume = float(ticker.get("quoteVolume") or 0.0)
