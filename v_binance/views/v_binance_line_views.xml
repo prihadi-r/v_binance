@@ -133,7 +133,7 @@
         <field name="name">v_binance.line.graph.top.macd</field>
         <field name="model">v_binance.line</field>
         <field name="arch" type="xml">
-            <graph string="MACD % — Top 5 Crypto" type="line">
+            <graph string="MACD % — Top 5 Crypto" type="line" stacked="0">
                 <field name="candle_time" type="row" interval="day"/>
                 <field name="symbol_id" type="col"/>
                 <field name="macd_pct" type="measure"/>
@@ -145,7 +145,7 @@
         <field name="name">v_binance.line.graph.top.adx</field>
         <field name="model">v_binance.line</field>
         <field name="arch" type="xml">
-            <graph string="ADX — Top 5 Crypto" type="line">
+            <graph string="ADX — Top 5 Crypto" type="line" stacked="0">
                 <field name="candle_time" type="row" interval="day"/>
                 <field name="symbol_id" type="col"/>
                 <field name="adx" type="measure"/>
