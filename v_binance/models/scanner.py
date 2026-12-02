@@ -537,23 +537,22 @@ def strong_scan(client: BinanceClient, lookback: int = 5,
             return None
 
         def conditions(metrics, direction):
-            # Dua cara ADX menyatakan tren kuat:
-            #   1. baru menembus 20 dari bawah, atau
-            #   2. sudah >= 20 selama 3 bar berturut-turut.
+            # ADX kuat bila: menembus 20 dari bawah ATAU >= 20 pada 3 bar terakhir.
             adx_ok = bool(metrics["adx_above3"] or metrics["adx_cross_up_bars"] >= 0)
-            macd_up = bool(metrics["macd_cross_up_bars"] >= 0 or metrics["macd_above3"])
-            macd_down = bool(metrics["macd_cross_down_bars"] >= 0 or metrics["macd_below3"])
+            # MACD > signal  <=>  histogram positif (hijau).
             if direction == "up":
-                return [adx_ok, metrics["plus_di"] > metrics["minus_di"],
-                        macd_up, metrics["hist"] > 0]
-            return [adx_ok, metrics["plus_di"] < metrics["minus_di"],
-                    macd_down, metrics["hist"] < 0]
+                return [adx_ok,
+                        metrics["plus_di"] > metrics["minus_di"],
+                        metrics["hist"] > 0]
+            return [adx_ok,
+                    metrics["plus_di"] < metrics["minus_di"],
+                    metrics["hist"] < 0]
 
         row = {"symbol": symbol, "flags": {}, "tf": {}}
         for direction in ("up", "down"):
             scores = {code: conditions(m, direction) for code, m in flags.items()}
             row["tf"][direction] = {
-                code: {"adx_ok": c[0], "di": c[1], "macd": c[2], "hist": c[3],
+                code: {"adx_ok": c[0], "di": c[1], "hist": c[2],
                        "adx_strong": (flags[code]["adx"] >= 20.0
                                       and flags[code]["adx"] > (flags[code]["adx_prev"] or 0.0)),
                        "full": all(c)}

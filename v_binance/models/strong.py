@@ -4,10 +4,9 @@
 Sebuah koin dianggap layak hanya bila **6H, 1D, dan 1W** berada pada kondisi
 yang sama (konfluensi):
 
-* ADX menembus 20 dari bawah lalu naik (dalam ``cross_lookback`` bar)
+* ADX menembus 20 dari bawah, **atau** sudah >= 20 pada 3 bar terakhir
 * +DI di atas -DI (uptrend) atau di bawah -DI (downtrend)
-* garis MACD menembus 0 (ke atas / ke bawah) dalam ``cross_lookback`` bar
-* histogram MACD hijau (uptrend) atau merah (downtrend)
+* histogram MACD hijau = MACD di atas signal (uptrend), merah = di bawah signal
 
 Peringkat memakai jumlah timeframe yang cocok, lalu ADX 1D tertinggi.
 """
@@ -138,7 +137,7 @@ class VBinanceStrong(models.Model):
     @api.model
     def action_probe(self):
         """Penanda versi kode: dipakai untuk memastikan modul baru sudah termuat."""
-        return "strong-v7-adx-or"
+        return "strong-v8-hist"
 
     @api.model
     def action_run_snapshot(self):
