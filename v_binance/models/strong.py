@@ -72,8 +72,9 @@ class VBinanceStrong(models.Model):
     def _config(self):
         params = self.env["ir.config_parameter"].sudo()
         return {
-            # minimal berapa TF memenuhi kriteria penuh; 0 = urutkan saja by skor
-            "required": int(params.get_param("v_binance.strong_required_tf", 0) or 0),
+            # berapa TF yang WAJIB memenuhi seluruh kriteria (1..3).
+            # default 3 = 6H, 1D, dan 1W semuanya harus lolos; tidak ada pengecualian.
+            "required": int(params.get_param("v_binance.strong_required_tf", 3) or 3),
             "top": int(params.get_param("v_binance.strong_top", 5) or 5),
             "lookback": int(params.get_param("v_binance.strong_lookback", 5) or 5),
             "min_turnover": float(params.get_param(
