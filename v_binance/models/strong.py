@@ -72,99 +72,59 @@ class VBinanceStrong(models.Model):
     def _config(self):
         params = self.env["ir.config_parameter"].sudo()
         return {
-            # minimal berapa TF yang harus memenuhi kriteria penuh (1..3).
-            # 3 = konfluensi ketat; 1 = tampilkan kandidat terdekat.
-            "required": int(params.get_param("v_binance.strong_required_tf", 1) or 1),
+            # minimal berapa TF memenuhi kriteria penuh; 0 = urutkan saja by skor
+            "required": int(params.get_param("v_binance.strong_required_tf", 0) or 0),
             "top": int(params.get_param("v_binance.strong_top", 5) or 5),
+            "lookback": int(params.get_param("v_binance.strong_lookback", 5) or 5),
+            "min_turnover": float(params.get_param(
+                "v_binance.strong_min_turnover", 1_000_000) or 1_000_000),
+            "universe": int(params.get_param("v_binance.strong_universe", 200) or 200),
         }
-
-    @api.model
-    def _latest_lines(self):
-        """{timeframe_code: {symbol_id: line}} untuk run terakhir tiap TF."""
-        Line = self.env["v_binance.line"]
-        data = {}
-        for code in REQUIRED_TIMEFRAMES:
-            run = self.env["v_binance.run"].search(
-                [("timeframe_code", "=", code), ("state", "=", "done")],
-                order="candle_time desc", limit=1)
-            if not run:
-                continue
-            data[code] = {line.symbol_id.id: line for line in run.line_ids}
-        return data
 
     @api.model
     def _run_snapshot(self):
         cfg = self._config()
-        per_tf = self._latest_lines()
-        codes = [c for c in REQUIRED_TIMEFRAMES if c in per_tf]
-        if len(codes) < len(REQUIRED_TIMEFRAMES):
-            _logger.warning("v_binance strong: data TF belum lengkap (%s)", codes)
+        client = self.env["v_binance.run"]._client()
+        try:
+            stock_bases = self.env["v_binance.trend"]._stock_bases()
+            rows = scanner.strong_scan(
+                client, lookback=cfg["lookback"],
+                min_turnover=cfg["min_turnover"], universe=cfg["universe"],
+                excluded_bases=stock_bases)
+        except Exception as exc:  # noqa: BLE001 - cron tidak boleh mati
+            _logger.warning("v_binance strong: gagal memindai (%s)", exc)
             return 0
 
-        symbols = set(per_tf[codes[0]])
-        for code in codes[1:]:
-            symbols &= set(per_tf[code])
-        if not symbols:
+        date = next((row.get("date") for row in rows if row.get("date")), None)
+        if not date:
             return 0
-
-        date = max((per_tf[c][s].candle_time.date() for c in codes for s in symbols
-                    if per_tf[c].get(s)), default=None)
-        def _score(line, direction):
-            if not line:
-                return 0
-            points = 0
-            points += 1 if line.adx_cross_up_bars >= 0 and (line.adx or 0) >= 20 else 0
-            if direction == "up":
-                points += 1 if line.plus_di > line.minus_di else 0
-                points += 1 if line.macd_cross_up_bars >= 0 else 0
-                points += 1 if (line.hist or 0) > 0 else 0
-            else:
-                points += 1 if line.plus_di < line.minus_di else 0
-                points += 1 if line.macd_cross_down_bars >= 0 else 0
-                points += 1 if (line.hist or 0) < 0 else 0
-            return points
-
-        candidates = {"up": [], "down": []}
-        for symbol_id in symbols:
-            flags = {c: per_tf[c][symbol_id] for c in codes}
-            up = sum(1 for line in flags.values() if line.strong_up)
-            down = sum(1 for line in flags.values() if line.strong_down)
-            detail = " ".join(
-                "%s:%s" % (c, "up" if flags[c].strong_up else
-                           ("down" if flags[c].strong_down else "-"))
-                for c in codes)
-            base = flags["1D"]
-            for direction, count in (("up", up), ("down", down)):
-                score = sum(_score(line, direction) for line in flags.values())
-                if count < cfg["required"]:
-                    continue
-                candidates[direction].append({
-                    "symbol_id": symbol_id,
-                    "direction": direction,
-                    "match_count": count,
-                    "score": score,
-                    "detail": detail,
-                    "adx": base.adx,
-                    "plus_di": base.plus_di,
-                    "minus_di": base.minus_di,
-                    "macd": base.macd,
-                    "hist": base.hist,
-                })
 
         self.search([("is_latest", "=", True)]).write({"is_latest": False})
         self.search([("date", "=", date)]).unlink()
 
         values = []
         for direction in ("up", "down"):
-            rows = sorted(candidates[direction],
-                          key=lambda r: (r["match_count"], r["score"], r["adx"] or 0.0),
-                          reverse=True)[:cfg["top"]]
-            for position, row in enumerate(rows, start=1):
-                values.append(dict(row, date=date, rank=position, is_latest=True))
+            for position, row in enumerate(
+                    scanner.rank_strong(rows, direction, cfg["top"], cfg["required"]),
+                    start=1):
+                flags = row["flags"][direction]
+                values.append({
+                    "date": date,
+                    "symbol_id": self.env["v_binance.symbol"]._ensure_symbols(
+                        [row["symbol"]])[row["symbol"]].id,
+                    "direction": direction,
+                    "rank": position,
+                    "match_count": flags["full"],
+                    "score": flags["score"],
+                    "detail": flags["detail"],
+                    "adx": row["adx"], "plus_di": row["plus_di"],
+                    "minus_di": row["minus_di"], "macd": row["macd"],
+                    "hist": row["hist"], "is_latest": True,
+                })
         if values:
             self.create(values)
-        _logger.info("v_binance strong %s: %d simbol, %d up, %d down", date,
-                     len(symbols), len(candidates["up"]), len(candidates["down"]))
+        _logger.info("v_binance strong %s: %d simbol dipindai, %d baris",
+                     date, len(rows), len(values))
         return len(values)
 
     @api.model

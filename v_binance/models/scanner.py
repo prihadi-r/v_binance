@@ -469,3 +469,113 @@ def trend_snapshot(client: BinanceClient, end_date, min_turnover: float = 1_000_
 
     return {"date": end_date, "rows": gainers + losers, "all": rows,
             "candidates": len(candidates), "evaluated": len(rows)}
+
+
+# ------------------------------------------------- sinyal tren kuat (multi-TF)
+STRONG_TIMEFRAMES = ("6H", "1D", "1W")
+STRONG_INTERVALS = {"6H": "6h", "1D": "1d", "1W": "1w"}
+
+
+def strong_scan(client: BinanceClient, lookback: int = 5,
+                min_turnover: float = 5_000_000.0, universe: int = 120,
+                excluded_bases: Iterable[str] = (), max_workers: int = 8) -> List[dict]:
+    """Kandidat sinyal kuat: arah DI harus sama di 6H, 1D, dan 1W.
+
+    Untuk setiap TF dihitung apakah keempat kriteria terpenuhi:
+    ADX menembus 20 dari bawah (``lookback`` bar), arah DI, garis MACD menembus 0,
+    dan warna histogram. Hasil berisi skor 0-12 dan jumlah TF yang lolos penuh.
+    """
+    from concurrent.futures import ThreadPoolExecutor
+
+    now_ms = client.server_time_ms()
+    tickers = client.tickers_24h()
+    candidates = []
+    for ticker in tickers:
+        symbol = ticker.get("symbol", "")
+        if not is_tradable(symbol):
+            continue
+        if symbol[:-len(QUOTE_ASSET)] in excluded_bases:
+            continue
+        try:
+            volume = float(ticker.get("quoteVolume") or 0.0)
+        except (TypeError, ValueError):
+            continue
+        if volume >= min_turnover:
+            candidates.append((symbol, volume))
+    candidates.sort(key=lambda item: -item[1])
+    candidates = candidates[:universe]
+
+    cfg = {"macd_pct_max": 1e9, "adx_band": False, "adx_min": 0.0,
+           "adx_max": 100.0, "slope_bars": 1, "cross_lookback": lookback}
+
+    def work(item):
+        symbol = item[0]
+        flags = {}
+        for code in STRONG_TIMEFRAMES:
+            try:
+                raw = client.klines(symbol, STRONG_INTERVALS[code], 300)
+            except BinanceError:
+                continue
+            closed = [parse_kline(r) for r in raw if int(r[6]) < now_ms]
+            if len(closed) < 120:
+                continue
+            metrics = evaluate_at(candle_series(closed), cfg, -1)
+            if metrics:
+                metrics["date"] = datetime.fromtimestamp(
+                    closed[-1]["open_time"] / 1000, timezone.utc).date()
+                flags[code] = metrics
+        if len(flags) != len(STRONG_TIMEFRAMES):
+            return None
+
+        def conditions(metrics, direction):
+            adx_ok = (metrics["adx_cross_up_bars"] >= 0 and metrics["adx"] >= 20.0)
+            if direction == "up":
+                return [adx_ok, metrics["plus_di"] > metrics["minus_di"],
+                        metrics["macd_cross_up_bars"] >= 0, metrics["hist"] > 0]
+            return [adx_ok, metrics["plus_di"] < metrics["minus_di"],
+                    metrics["macd_cross_down_bars"] >= 0, metrics["hist"] < 0]
+
+        row = {"symbol": symbol, "flags": {}}
+        for direction in ("up", "down"):
+            scores = {code: conditions(m, direction) for code, m in flags.items()}
+            row["flags"][direction] = {
+                "score": sum(sum(1 for c in conds if c) for conds in scores.values()),
+                "full": sum(1 for conds in scores.values() if all(conds)),
+                "detail": " ".join("%s:%s" % (code, "Y" if all(scores[code]) else "-")
+                                   for code in STRONG_TIMEFRAMES),
+            }
+        row["di_aligned"] = {
+            "up": all(m["plus_di"] > m["minus_di"] for m in flags.values()),
+            "down": all(m["plus_di"] < m["minus_di"] for m in flags.values()),
+        }
+        base = flags["1D"]
+        row.update({"adx": base["adx"], "plus_di": base["plus_di"],
+                    "minus_di": base["minus_di"], "macd": base["macd"],
+                    "hist": base["hist"], "turnover": item[1],
+                    "date": base.get("date")})
+        return row
+
+    results = []
+    with ThreadPoolExecutor(max_workers=max_workers) as pool:
+        for row in pool.map(work, candidates):
+            if row:
+                results.append(row)
+    return results
+
+
+def rank_strong(rows: List[dict], direction: str, top: int = 5,
+                required: int = 0) -> List[dict]:
+    """Pilih ``top`` kandidat untuk satu arah.
+
+    Syarat dasar: arah DI sepakat di ketiga TF (``di_aligned``). Bila ``required``
+    > 0, hanya kandidat dengan minimal sekian TF memenuhi seluruh kriteria.
+    Urutan: TF penuh, lalu skor, lalu ADX.
+    """
+    picked = [row for row in rows if row["di_aligned"][direction]]
+    if required > 0:
+        picked = [row for row in picked
+                  if row["flags"][direction]["full"] >= required]
+    picked.sort(key=lambda row: (row["flags"][direction]["full"],
+                                 row["flags"][direction]["score"],
+                                 row["adx"] or 0.0), reverse=True)
+    return picked[:top]
