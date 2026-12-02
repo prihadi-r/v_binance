@@ -141,14 +141,15 @@
         </field>
     </record>
 
-    <record id="view_v_binance_line_graph_top_adx" model="ir.ui.view">
-        <field name="name">v_binance.line.graph.top.adx</field>
+    <record id="view_v_binance_line_graph_top_dmi" model="ir.ui.view">
+        <field name="name">v_binance.line.graph.top.dmi</field>
         <field name="model">v_binance.line</field>
         <field name="arch" type="xml">
-            <graph string="ADX — Top 5 Crypto" type="line" stacked="0">
+            <graph string="DMI — Top 5 Crypto" type="line" stacked="0">
                 <field name="candle_time" type="row" interval="day"/>
                 <field name="symbol_id" type="col"/>
-                <field name="adx" type="measure"/>
+                <field name="minus_di" type="measure"/>
+                <field name="plus_di" type="measure"/>
             </graph>
         </field>
     </record>
@@ -182,11 +183,44 @@
         <field name="context">{'search_default_filter_1d': 1}</field>
     </record>
 
-    <record id="action_v_binance_top5_adx" model="ir.actions.act_window">
-        <field name="name">ADX Top 5</field>
+    <record id="action_v_binance_top5_dmi" model="ir.actions.act_window">
+        <field name="name">DMI +DI Top 5</field>
         <field name="res_model">v_binance.line</field>
         <field name="view_mode">graph,pivot,list</field>
-        <field name="view_id" ref="view_v_binance_line_graph_top_adx"/>
+        <field name="view_id" ref="view_v_binance_line_graph_top_dmi"/>
+        <field name="search_view_id" ref="view_v_binance_line_search"/>
+        <field name="domain">[('rank', '&lt;=', 5)]</field>
+        <field name="context">{'search_default_filter_1d': 1, 'graph_measure': 'plus_di'}</field>
+    </record>
+
+    <record id="action_v_binance_top5_dmi_minus" model="ir.actions.act_window">
+        <field name="name">DMI -DI Top 5</field>
+        <field name="res_model">v_binance.line</field>
+        <field name="view_mode">graph,pivot,list</field>
+        <field name="view_id" ref="view_v_binance_line_graph_top_dmi"/>
+        <field name="search_view_id" ref="view_v_binance_line_search"/>
+        <field name="domain">[('rank', '&lt;=', 5)]</field>
+        <field name="context">{'search_default_filter_1d': 1, 'graph_measure': 'minus_di'}</field>
+    </record>
+
+    <!-- pivot nilai asli: simbol x hari, measure MACD % (rata-rata) -->
+    <record id="view_v_binance_line_pivot_values" model="ir.ui.view">
+        <field name="name">v_binance.line.pivot.values</field>
+        <field name="model">v_binance.line</field>
+        <field name="arch" type="xml">
+            <pivot string="Nilai MACD % per Simbol">
+                <field name="symbol_id" type="row"/>
+                <field name="candle_time" type="col" interval="day"/>
+                <field name="macd_pct" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="action_v_binance_line_values" model="ir.actions.act_window">
+        <field name="name">Nilai MACD % per Simbol</field>
+        <field name="res_model">v_binance.line</field>
+        <field name="view_mode">pivot,graph,list</field>
+        <field name="view_id" ref="view_v_binance_line_pivot_values"/>
         <field name="search_view_id" ref="view_v_binance_line_search"/>
         <field name="domain">[('rank', '&lt;=', 5)]</field>
         <field name="context">{'search_default_filter_1d': 1}</field>

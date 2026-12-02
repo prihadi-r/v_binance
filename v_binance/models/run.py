@@ -290,14 +290,15 @@ class VBinanceLine(models.Model):
     candle_time = fields.Datetime(related="run_id.candle_time", store=True, index=True)
     source = fields.Selection(related="run_id.source", store=True)
 
-    close = fields.Float(string="Harga", digits=(16, 8))
+    close = fields.Float(string="Harga", digits=(16, 8), aggregator="avg")
     macd = fields.Float(string="MACD", digits=(16, 8))
-    macd_pct = fields.Float(string="MACD %", digits=(10, 4),
-                            help="100 * MACD / harga; skala bebas harga.")
+    macd_pct = fields.Float(string="MACD %", digits=(10, 4), aggregator="avg",
+                            help="100 * MACD / harga; skala bebas harga. "
+                                 "Agregasi rata-rata agar grafik menampilkan nilai asli.")
     macd_signal = fields.Float(string="MACD Signal", digits=(16, 8))
-    adx = fields.Float(string="ADX", digits=(8, 2))
-    plus_di = fields.Float(string="+DI", digits=(8, 2))
-    minus_di = fields.Float(string="-DI", digits=(8, 2))
+    adx = fields.Float(string="ADX", digits=(8, 2), aggregator="avg")
+    plus_di = fields.Float(string="+DI", digits=(8, 2), aggregator="avg")
+    minus_di = fields.Float(string="-DI", digits=(8, 2), aggregator="avg")
     signal_up = fields.Boolean(string="Signal Naik")
     adx_up = fields.Boolean(string="ADX Naik")
     macd_ok = fields.Boolean(string="MACD Lolos")

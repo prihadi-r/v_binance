@@ -20,16 +20,18 @@ _logger = logging.getLogger(__name__)
 
 _MATCHED_DOMAIN = "[('matched', '=', True)]"
 _TOP5_DAILY = "[('rank', '<=', 5), ('timeframe_code', '=', '1D')]"
+_CTX_PLUS = "{'graph_measure': 'plus_di'}"
+_CTX_MINUS = "{'graph_measure': 'minus_di'}"
 
 # domain wajib ditulis pada atribut <action>: board.BoardAction hanya membaca
 # atribut itu, bukan domain milik record act_window.
 DASHBOARD_LAYOUT = [
-    ("action_v_binance_dash_signals", "graph", "Sinyal per Simbol", _MATCHED_DOMAIN),
-    ("action_v_binance_dash_timeframes", "graph", "Sinyal per Timeframe", None),
-    ("action_v_binance_dash_runs", "list", "Scan Terakhir", None),
-    ("action_v_binance_dash_macd", "graph", "MACD % Top 5 (1D)", _TOP5_DAILY),
-    ("action_v_binance_dash_adx", "graph", "ADX Top 5 (1D)", _TOP5_DAILY),
-    ("action_v_binance_dash_pivot", "pivot", "Pivot Sinyal", _MATCHED_DOMAIN),
+    ("action_v_binance_dash_signals", "graph", "Sinyal per Simbol", _MATCHED_DOMAIN, None),
+    ("action_v_binance_dash_macd", "graph", "MACD % Top 5 (1D)", _TOP5_DAILY, None),
+    ("action_v_binance_dash_dmi_plus", "graph", "DMI +DI Top 5 (1D)", _TOP5_DAILY, _CTX_PLUS),
+    ("action_v_binance_dash_dmi_minus", "graph", "DMI -DI Top 5 (1D)", _TOP5_DAILY, _CTX_MINUS),
+    ("action_v_binance_dash_values", "pivot", "Nilai MACD % per Simbol", _TOP5_DAILY, None),
+    ("action_v_binance_dash_runs", "list", "Scan Terakhir", None, None),
 ]
 
 
@@ -47,15 +49,16 @@ class VBinanceDashboard(models.AbstractModel):
 
         columns = {0: [], 1: []}
         found = 0
-        for xmlid, view_mode, label, domain in DASHBOARD_LAYOUT:
+        for xmlid, view_mode, label, domain, context in DASHBOARD_LAYOUT:
             try:
                 action = self.env.ref("v_binance.%s" % xmlid)
             except ValueError:
                 continue
             domain_attr = (' domain="%s"' % escape(domain)) if domain else ""
+            context_attr = (' context="%s"' % escape(context)) if context else ""
             columns[found % 2].append(
-                '<action name="%d" string="%s" view_mode="%s"%s/>'
-                % (action.id, label, view_mode, domain_attr))
+                '<action name="%d" string="%s" view_mode="%s"%s%s/>'
+                % (action.id, label, view_mode, domain_attr, context_attr))
             found += 1
         if not found:
             return False

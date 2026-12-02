@@ -40,11 +40,27 @@
         <field name="view_id" ref="view_v_binance_line_graph_top_macd"/>
     </record>
 
-    <record id="action_v_binance_dash_adx" model="ir.actions.act_window">
-        <field name="name">ADX Top 5</field>
+    <record id="action_v_binance_dash_dmi_plus" model="ir.actions.act_window">
+        <field name="name">DMI +DI Top 5</field>
         <field name="res_model">v_binance.line</field>
         <field name="view_mode">graph,pivot,list</field>
-        <field name="view_id" ref="view_v_binance_line_graph_top_adx"/>
+        <field name="view_id" ref="view_v_binance_line_graph_top_dmi"/>
+        <field name="context">{'graph_measure': 'plus_di'}</field>
+    </record>
+
+    <record id="action_v_binance_dash_dmi_minus" model="ir.actions.act_window">
+        <field name="name">DMI -DI Top 5</field>
+        <field name="res_model">v_binance.line</field>
+        <field name="view_mode">graph,pivot,list</field>
+        <field name="view_id" ref="view_v_binance_line_graph_top_dmi"/>
+        <field name="context">{'graph_measure': 'minus_di'}</field>
+    </record>
+
+    <record id="action_v_binance_dash_values" model="ir.actions.act_window">
+        <field name="name">Nilai MACD % per Simbol</field>
+        <field name="res_model">v_binance.line</field>
+        <field name="view_mode">pivot,graph,list</field>
+        <field name="view_id" ref="view_v_binance_line_pivot_values"/>
     </record>
 
     <record id="action_v_binance_dash_timeframes" model="ir.actions.act_window">
