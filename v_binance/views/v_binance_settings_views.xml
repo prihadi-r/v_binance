@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="res_config_settings_view_form_binance" model="ir.ui.view">
+        <field name="name">res.config.settings.view.form.binance</field>
+        <field name="model">res.config.settings</field>
+        <field name="inherit_id" ref="base.res_config_settings_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//form" position="inside">
+                <app name="v_binance" string="Binance">
+                    <block title="Sinyal Tren Kuat" name="strong">
+                        <setting id="strong_mode" string="Mode seleksi"
+                                 help="Ketat: entry. Sedang: trend. Longgar: loose.">
+                            <field name="v_binance_strong_mode"/>
+                        </setting>
+                        <setting id="strong_scope" string="Cakupan pemindaian">
+                            <div class="content-group">
+                                <div class="row mt16">
+                                    <label for="v_binance_strong_universe" class="col-lg-4 o_light_label"/>
+                                    <field name="v_binance_strong_universe"/>
+                                </div>
+                                <div class="row">
+                                    <label for="v_binance_strong_min_turnover" class="col-lg-4 o_light_label"/>
+                                    <field name="v_binance_strong_min_turnover" widget="float"/>
+                                </div>
+                                <div class="row">
+                                    <label for="v_binance_strong_top" class="col-lg-4 o_light_label"/>
+                                    <field name="v_binance_strong_top"/>
+                                </div>
+                            </div>
+                        </setting>
+                        <setting id="strong_refresh" string="Hitung ulang sekarang" help="Jalankan snapshot tanpa menunggu cron.">
+                            <button name="action_refresh_strong" type="object"
+                                    string="Hitung Ulang" class="btn-link" icon="oi-arrow-right"/>
+                        </setting>
+                    </block>
+                    <block title="Peringkat Tren 7 Hari" name="trend">
+                        <setting id="trend_turnover" string="Turnover minimum">
+                            <field name="v_binance_trend_min_turnover" widget="float"/>
+                        </setting>
+                    </block>
+                    <block title="Koneksi Binance" name="connection">
+                        <setting id="binance_url" string="Base URL" help="Ganti bila memakai mirror/proxy.">
+                            <field name="v_binance_base_url" placeholder="https://data-api.binance.vision"/>
+                            <div class="text-muted mt8">
+                                Timeout <field name="v_binance_timeout" class="oe_inline"/> detik
+                            </div>
+                        </setting>
+                    </block>
+                </app>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="action_v_binance_settings" model="ir.actions.act_window">
+        <field name="name">Pengaturan Binance</field>
+        <field name="res_model">res.config.settings</field>
+        <field name="view_mode">form</field>
+        <field name="target">inline</field>
+        <field name="context">{'module': 'v_binance'}</field>
+    </record>
+
+    <menuitem id="menu_v_binance_settings" name="Pengaturan Binance"
+              parent="menu_v_binance_config" sequence="5"
+              action="action_v_binance_settings"/>
+</odoo>

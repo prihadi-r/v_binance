@@ -10,3 +10,4 @@ from . import trend
 from . import strong
 from . import dashboard
 from . import backfill_wizard
+from . import settings
