@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_v_binance_timeframe_list" model="ir.ui.view">
+        <field name="name">v_binance.timeframe.list</field>
+        <field name="model">v_binance.timeframe</field>
+        <field name="arch" type="xml">
+            <list string="Timeframe" editable="bottom">
+                <field name="sequence" widget="handle"/>
+                <field name="code"/>
+                <field name="name"/>
+                <field name="interval"/>
+                <field name="limit" optional="show"/>
+                <field name="min_bars"/>
+                <field name="top_n"/>
+                <field name="macd_pct_max"/>
+                <field name="adx_band"/>
+                <field name="adx_min" optional="hide"/>
+                <field name="adx_max"/>
+                <field name="slope_bars"/>
+                <field name="buffer_s" optional="hide"/>
+                <field name="next_candle"/>
+                <field name="matched_count"/>
+                <field name="active" widget="boolean_toggle"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_v_binance_timeframe_form" model="ir.ui.view">
+        <field name="name">v_binance.timeframe.form</field>
+        <field name="model">v_binance.timeframe</field>
+        <field name="arch" type="xml">
+            <form string="Timeframe">
+                <header>
+                    <button name="action_scan_now" type="object" string="Scan Sekarang"
+                            class="btn-primary" groups="v_binance.group_v_binance_manager"/>
+                    <button name="action_backfill" type="object" string="Backfill"
+                            groups="v_binance.group_v_binance_manager"/>
+                    <button name="action_open_runs" type="object" string="Riwayat"
+                            class="btn-link"/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <h1>
+                            <field name="code" readonly="1" class="oe_inline"/>
+                            <field name="name" class="oe_inline"/>
+                        </h1>
+                    </div>
+                    <group>
+                        <group string="Sumber Data">
+                            <field name="interval"/>
+                            <field name="limit"/>
+                            <field name="min_bars"/>
+                            <field name="top_n"/>
+                            <field name="buffer_s"/>
+                            <field name="active" widget="boolean_toggle"/>
+                        </group>
+                        <group string="Filter Sinyal">
+                            <field name="macd_pct_max"/>
+                            <field name="adx_band"/>
+                            <field name="adx_min" readonly="not adx_band"/>
+                            <field name="adx_max" readonly="not adx_band"/>
+                            <field name="slope_bars"/>
+                        </group>
+                    </group>
+                    <group>
+                        <group string="Status">
+                            <field name="next_candle"/>
+                            <field name="last_matched"/>
+                        </group>
+                        <group string="Statistik">
+                            <field name="run_count"/>
+                            <field name="matched_count"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Riwayat Scan" name="runs">
+                            <field name="run_ids" readonly="1">
+                                <list>
+                                    <field name="candle_time"/>
+                                    <field name="source"/>
+                                    <field name="state" widget="badge"
+                                           decoration-success="state == 'done'"
+                                           decoration-danger="state == 'error'"/>
+                                    <field name="scanned"/>
+                                    <field name="matched"/>
+                                    <field name="timeframe_id" column_invisible="True"/>
+                                </list>
+                            </field>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_v_binance_timeframe_search" model="ir.ui.view">
+        <field name="name">v_binance.timeframe.search</field>
+        <field name="model">v_binance.timeframe</field>
+        <field name="arch" type="xml">
+            <search string="Timeframe">
+                <field name="code"/>
+                <field name="name"/>
+                <filter name="active" string="Aktif" domain="[('active', '=', True)]"/>
+                <filter name="inactive" string="Nonaktif" domain="[('active', '=', False)]"/>
+                <separator/>
+                <filter name="adx_band" string="Pakai Band ADX" domain="[('adx_band', '=', True)]"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_v_binance_timeframe" model="ir.actions.act_window">
+        <field name="name">Timeframe</field>
+        <field name="res_model">v_binance.timeframe</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Belum ada timeframe</p>
+            <p>Timeframe 6H, 1D, 1W dan 1M dibuat otomatis saat modul dipasang.</p>
+        </field>
+    </record>
+</odoo>

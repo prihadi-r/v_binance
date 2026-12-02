@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Odoo
+*.log
+
+# Editor / OS
+.DS_Store
+.idea/
+.vscode/
+
+# artefak rilis (gunakan GitHub Releases)
+*.zip
+.known_hosts

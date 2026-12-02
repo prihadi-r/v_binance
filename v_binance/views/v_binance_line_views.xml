@@ -1,0 +1,148 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_v_binance_line_list" model="ir.ui.view">
+        <field name="name">v_binance.line.list</field>
+        <field name="model">v_binance.line</field>
+        <field name="arch" type="xml">
+            <list string="Hasil" decoration-success="matched">
+                <field name="candle_time"/>
+                <field name="timeframe_code"/>
+                <field name="symbol_id"/>
+                <field name="close"/>
+                <field name="macd_pct"/>
+                <field name="macd"/>
+                <field name="adx"/>
+                <field name="plus_di"/>
+                <field name="minus_di"/>
+                <field name="signal_up"/>
+                <field name="adx_up"/>
+                <field name="matched"/>
+                <field name="vol_24h_m" optional="hide"/>
+                <field name="turnover_m" optional="hide"/>
+                <field name="bars" optional="hide"/>
+                <field name="source" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_v_binance_line_form" model="ir.ui.view">
+        <field name="name">v_binance.line.form</field>
+        <field name="model">v_binance.line</field>
+        <field name="arch" type="xml">
+            <form string="Hasil">
+                <sheet>
+                    <div class="oe_title">
+                        <h1>
+                            <field name="symbol_id" readonly="1" class="oe_inline"/>
+                            <field name="candle_time" readonly="1" class="oe_inline"/>
+                        </h1>
+                    </div>
+                    <group>
+                        <group string="Harga &amp; Momentum">
+                            <field name="close" readonly="1"/>
+                            <field name="macd" readonly="1"/>
+                            <field name="macd_pct" readonly="1"/>
+                            <field name="macd_signal" readonly="1"/>
+                        </group>
+                        <group string="Tren (DMI)">
+                            <field name="adx" readonly="1"/>
+                            <field name="plus_di" readonly="1"/>
+                            <field name="minus_di" readonly="1"/>
+                        </group>
+                    </group>
+                    <group>
+                        <group string="Kondisi">
+                            <field name="signal_up" readonly="1"/>
+                            <field name="adx_up" readonly="1"/>
+                            <field name="macd_ok" readonly="1"/>
+                            <field name="adx_ok" readonly="1"/>
+                            <field name="matched" readonly="1"/>
+                        </group>
+                        <group string="Konteks">
+                            <field name="timeframe_code" readonly="1"/>
+                            <field name="run_id" readonly="1"/>
+                            <field name="vol_24h_m" readonly="1"/>
+                            <field name="turnover_m" readonly="1"/>
+                            <field name="bars" readonly="1"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <!-- Grafik 1: jumlah sinyal per simbol -->
+    <record id="view_v_binance_line_graph_signals" model="ir.ui.view">
+        <field name="name">v_binance.line.graph.signals</field>
+        <field name="model">v_binance.line</field>
+        <field name="arch" type="xml">
+            <graph string="Jumlah Sinyal per Simbol" type="bar">
+                <field name="symbol_id" type="row"/>
+            </graph>
+        </field>
+    </record>
+
+
+
+    <record id="view_v_binance_line_pivot" model="ir.ui.view">
+        <field name="name">v_binance.line.pivot</field>
+        <field name="model">v_binance.line</field>
+        <field name="arch" type="xml">
+            <pivot string="Jumlah Sinyal per Simbol">
+                <field name="symbol_id" type="row"/>
+                <field name="candle_time" type="col"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="view_v_binance_line_search" model="ir.ui.view">
+        <field name="name">v_binance.line.search</field>
+        <field name="model">v_binance.line</field>
+        <field name="arch" type="xml">
+            <search string="Hasil">
+                <field name="symbol_id"/>
+                <field name="timeframe_code"/>
+                <field name="candle_time"/>
+                <filter name="filter_matched" string="Sinyal" domain="[('matched', '=', True)]"/>
+                <filter name="filter_signal_up" string="Signal Naik"
+                        domain="[('signal_up', '=', True)]"/>
+                <filter name="filter_adx_up" string="ADX Naik" domain="[('adx_up', '=', True)]"/>
+                <separator/>
+                <filter name="filter_6h" string="6H" domain="[('timeframe_code', '=', '6H')]"/>
+                <filter name="filter_1d" string="1D" domain="[('timeframe_code', '=', '1D')]"/>
+                <filter name="filter_1w" string="1W" domain="[('timeframe_code', '=', '1W')]"/>
+                <filter name="filter_1m" string="1M" domain="[('timeframe_code', '=', '1M')]"/>
+                <separator/>
+                <filter name="filter_real" string="Bukan Backfill"
+                        domain="[('source', '!=', 'backfill')]"/>
+                <group expand="0" string="Grup">
+                    <filter name="group_symbol" string="Simbol"
+                            context="{'group_by': 'symbol_id'}"/>
+                    <filter name="group_timeframe" string="Timeframe"
+                            context="{'group_by': 'timeframe_code'}"/>
+                    <filter name="group_candle" string="Candle"
+                            context="{'group_by': 'candle_time:day'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_v_binance_line_signals" model="ir.actions.act_window">
+        <field name="name">Sinyal</field>
+        <field name="res_model">v_binance.line</field>
+        <field name="view_mode">list,graph,pivot,form</field>
+        <field name="view_id" ref="view_v_binance_line_list"/>
+        <field name="search_view_id" ref="view_v_binance_line_search"/>
+        <field name="domain">[('matched', '=', True)]</field>
+        <field name="context">{'search_default_group_symbol': 1}</field>
+    </record>
+
+
+    <record id="action_v_binance_line_pivot" model="ir.actions.act_window">
+        <field name="name">Pivot Sinyal</field>
+        <field name="res_model">v_binance.line</field>
+        <field name="view_mode">pivot,graph,list</field>
+        <field name="view_id" ref="view_v_binance_line_pivot"/>
+        <field name="search_view_id" ref="view_v_binance_line_search"/>
+    </record>
+</odoo>

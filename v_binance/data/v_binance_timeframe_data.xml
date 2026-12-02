@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <!-- Default timeframe. noupdate=1 supaya threshold yang sudah dikalibrasi
+             user tidak tertimpa saat modul di-upgrade. -->
+        <record id="v_binance_tf_6h" model="v_binance.timeframe">
+            <field name="code">6H</field>
+            <field name="name">6 Jam</field>
+            <field name="sequence">10</field>
+            <field name="interval">6h</field>
+            <field name="limit">1000</field>
+            <field name="min_bars">300</field>
+            <field name="top_n">20</field>
+            <field name="macd_pct_max">3.0</field>
+            <field name="adx_band" eval="True"/>
+            <field name="adx_min">0.0</field>
+            <field name="adx_max">25.0</field>
+            <field name="slope_bars">1</field>
+            <field name="buffer_s">15</field>
+        </record>
+
+        <record id="v_binance_tf_1d" model="v_binance.timeframe">
+            <field name="code">1D</field>
+            <field name="name">1 Hari</field>
+            <field name="sequence">20</field>
+            <field name="interval">1d</field>
+            <field name="limit">1000</field>
+            <field name="min_bars">300</field>
+            <field name="top_n">20</field>
+            <field name="macd_pct_max">7.0</field>
+            <field name="adx_band" eval="True"/>
+            <field name="adx_min">0.0</field>
+            <field name="adx_max">25.0</field>
+            <field name="slope_bars">1</field>
+            <field name="buffer_s">20</field>
+        </record>
+
+        <record id="v_binance_tf_1w" model="v_binance.timeframe">
+            <field name="code">1W</field>
+            <field name="name">1 Minggu</field>
+            <field name="sequence">30</field>
+            <field name="interval">1w</field>
+            <field name="limit">1000</field>
+            <field name="min_bars">200</field>
+            <field name="top_n">30</field>
+            <field name="macd_pct_max">18.0</field>
+            <field name="adx_band" eval="True"/>
+            <field name="adx_min">0.0</field>
+            <field name="adx_max">25.0</field>
+            <field name="slope_bars">1</field>
+            <field name="buffer_s">30</field>
+        </record>
+
+        <record id="v_binance_tf_1m" model="v_binance.timeframe">
+            <field name="code">1M</field>
+            <field name="name">1 Bulan</field>
+            <field name="sequence">40</field>
+            <field name="interval">1M</field>
+            <field name="limit">1000</field>
+            <field name="min_bars">100</field>
+            <field name="top_n">40</field>
+            <field name="macd_pct_max">35.0</field>
+            <field name="adx_band" eval="False"/>
+            <field name="adx_min">0.0</field>
+            <field name="adx_max">30.0</field>
+            <field name="slope_bars">2</field>
+            <field name="buffer_s">30</field>
+        </record>
+    </data>
+</odoo>

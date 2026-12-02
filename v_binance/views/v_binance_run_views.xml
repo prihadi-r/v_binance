@@ -1,0 +1,198 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_v_binance_run_list" model="ir.ui.view">
+        <field name="name">v_binance.run.list</field>
+        <field name="model">v_binance.run</field>
+        <field name="arch" type="xml">
+            <list string="Scan" decoration-info="state == 'running'"
+                  decoration-danger="state == 'error'">
+                <field name="candle_time"/>
+                <field name="timeframe_code"/>
+                <field name="name" optional="hide"/>
+                <field name="state" widget="badge"
+                       decoration-success="state == 'done'"
+                       decoration-warning="state == 'running'"
+                       decoration-danger="state == 'error'"/>
+                <field name="source"/>
+                <field name="scanned" sum="Total dipindai"/>
+                <field name="matched" sum="Total sinyal"/>
+                <field name="duration"/>
+                <field name="company_id" groups="base.group_multi_company" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_v_binance_run_form" model="ir.ui.view">
+        <field name="name">v_binance.run.form</field>
+        <field name="model">v_binance.run</field>
+        <field name="arch" type="xml">
+            <form string="Scan">
+                <header>
+                    <button name="action_rescan" type="object" string="Scan Ulang"
+                            class="btn-primary" groups="v_binance.group_v_binance_manager"/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <h1><field name="name" readonly="1"/></h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="timeframe_id"/>
+                            <field name="candle_time"/>
+                            <field name="source"/>
+                            <field name="state"/>
+                        </group>
+                        <group>
+                            <field name="scanned"/>
+                            <field name="matched"/>
+                            <field name="skipped"/>
+                                        <field name="duration"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Hasil per Simbol" name="lines">
+                            <field name="line_ids" readonly="1">
+                                <list decoration-success="matched">
+                                    <field name="symbol_id"/>
+                                    <field name="close"/>
+                                    <field name="macd_pct"/>
+                                    <field name="adx"/>
+                                    <field name="plus_di"/>
+                                    <field name="minus_di"/>
+                                    <field name="signal_up"/>
+                                    <field name="adx_up"/>
+                                    <field name="matched"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Catatan" name="log">
+                            <field name="log" readonly="1"/>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_v_binance_run_graph" model="ir.ui.view">
+        <field name="name">v_binance.run.graph</field>
+        <field name="model">v_binance.run</field>
+        <field name="arch" type="xml">
+            <graph string="Sinyal per Candle" type="line">
+                <field name="candle_time" type="row"/>
+                <field name="matched" type="measure"/>
+            </graph>
+        </field>
+    </record>
+
+    <record id="view_v_binance_run_graph_signals" model="ir.ui.view">
+        <field name="name">v_binance.run.graph.signals</field>
+        <field name="model">v_binance.run</field>
+        <field name="arch" type="xml">
+            <graph string="Sinyal per Candle" type="line">
+                <field name="candle_time" type="row" interval="day"/>
+                <field name="timeframe_code" type="col"/>
+                <field name="matched" type="measure"/>
+            </graph>
+        </field>
+    </record>
+
+    <record id="view_v_binance_run_graph_timeframe" model="ir.ui.view">
+        <field name="name">v_binance.run.graph.timeframe</field>
+        <field name="model">v_binance.run</field>
+        <field name="arch" type="xml">
+            <graph string="Sinyal per Timeframe" type="bar">
+                <field name="timeframe_code" type="row"/>
+                <field name="matched" type="measure"/>
+            </graph>
+        </field>
+    </record>
+
+    <record id="view_v_binance_run_graph_macd" model="ir.ui.view">
+        <field name="name">v_binance.run.graph.macd</field>
+        <field name="model">v_binance.run</field>
+        <field name="arch" type="xml">
+            <graph string="MACD % rata-rata per Candle" type="line">
+                <field name="candle_time" type="row" interval="day"/>
+                <field name="timeframe_code" type="col"/>
+                <field name="avg_macd_pct" type="measure"/>
+            </graph>
+        </field>
+    </record>
+
+    <record id="view_v_binance_run_graph_adx" model="ir.ui.view">
+        <field name="name">v_binance.run.graph.adx</field>
+        <field name="model">v_binance.run</field>
+        <field name="arch" type="xml">
+            <graph string="ADX rata-rata per Candle" type="line">
+                <field name="candle_time" type="row" interval="day"/>
+                <field name="timeframe_code" type="col"/>
+                <field name="avg_adx" type="measure"/>
+            </graph>
+        </field>
+    </record>
+
+    <record id="view_v_binance_run_pivot" model="ir.ui.view">
+        <field name="name">v_binance.run.pivot</field>
+        <field name="model">v_binance.run</field>
+        <field name="arch" type="xml">
+            <pivot string="Ringkasan Scan">
+                <field name="candle_time" type="row"/>
+                <field name="timeframe_code" type="col"/>
+                <field name="matched" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="view_v_binance_run_search" model="ir.ui.view">
+        <field name="name">v_binance.run.search</field>
+        <field name="model">v_binance.run</field>
+        <field name="arch" type="xml">
+            <search string="Scan">
+                <field name="timeframe_code"/>
+                <field name="candle_time"/>
+                <filter name="filter_signal" string="Ada Sinyal"
+                        domain="[('matched', '&gt;', 0)]"/>
+                <separator/>
+                <filter name="source_cron" string="Terjadwal" domain="[('source', '=', 'cron')]"/>
+                <filter name="source_manual" string="Manual" domain="[('source', '=', 'manual')]"/>
+                <filter name="source_backfill" string="Backfill"
+                        domain="[('source', '=', 'backfill')]"/>
+                <separator/>
+                <filter name="state_error" string="Gagal" domain="[('state', '=', 'error')]"/>
+                <group expand="1" string="Grup">
+                    <filter name="group_timeframe" string="Timeframe"
+                            context="{'group_by': 'timeframe_code'}"/>
+                    <filter name="group_candle" string="Candle"
+                            context="{'group_by': 'candle_time:day'}"/>
+                    <filter name="group_source" string="Sumber"
+                            context="{'group_by': 'source'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_v_binance_run_macd" model="ir.actions.act_window">
+        <field name="name">MACD % per Candle</field>
+        <field name="res_model">v_binance.run</field>
+        <field name="view_mode">graph,pivot,list</field>
+        <field name="view_id" ref="view_v_binance_run_graph_macd"/>
+        <field name="search_view_id" ref="view_v_binance_run_search"/>
+    </record>
+
+    <record id="action_v_binance_run_adx" model="ir.actions.act_window">
+        <field name="name">ADX per Candle</field>
+        <field name="res_model">v_binance.run</field>
+        <field name="view_mode">graph,pivot,list</field>
+        <field name="view_id" ref="view_v_binance_run_graph_adx"/>
+        <field name="search_view_id" ref="view_v_binance_run_search"/>
+    </record>
+
+    <record id="action_v_binance_run" model="ir.actions.act_window">
+        <field name="name">Scan</field>
+        <field name="res_model">v_binance.run</field>
+        <field name="view_mode">list,graph,pivot,form</field>
+        <field name="search_view_id" ref="view_v_binance_run_search"/>
+        <field name="context">{'search_default_group_timeframe': 1}</field>
+    </record>
+</odoo>

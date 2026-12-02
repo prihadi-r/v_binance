@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_v_binance_symbol_list" model="ir.ui.view">
+        <field name="name">v_binance.symbol.list</field>
+        <field name="model">v_binance.symbol</field>
+        <field name="arch" type="xml">
+            <list string="Simbol">
+                <field name="name"/>
+                <field name="base" optional="hide"/>
+                <field name="quote" optional="hide"/>
+                <field name="last_price"/>
+                <field name="vol_24h_m"/>
+                <field name="last_seen"/>
+                <field name="line_count"/>
+                <field name="matched_count"/>
+                <field name="active" widget="boolean_toggle"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_v_binance_symbol_form" model="ir.ui.view">
+        <field name="name">v_binance.symbol.form</field>
+        <field name="model">v_binance.symbol</field>
+        <field name="arch" type="xml">
+            <form string="Simbol">
+                <sheet>
+                    <div class="oe_title">
+                        <h1><field name="name"/></h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="base"/>
+                            <field name="quote"/>
+                            <field name="last_price"/>
+                            <field name="vol_24h_m"/>
+                        </group>
+                        <group>
+                            <field name="last_seen"/>
+                            <field name="line_count"/>
+                            <field name="matched_count"/>
+                            <field name="active" widget="boolean_toggle"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_v_binance_symbol_search" model="ir.ui.view">
+        <field name="name">v_binance.symbol.search</field>
+        <field name="model">v_binance.symbol</field>
+        <field name="arch" type="xml">
+            <search string="Simbol">
+                <field name="name"/>
+                <field name="base"/>
+                <filter name="active" string="Aktif" domain="[('active', '=', True)]"/>
+                <group expand="0" string="Grup">
+                    <filter name="group_base" string="Base" context="{'group_by': 'base'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_v_binance_symbol" model="ir.actions.act_window">
+        <field name="name">Simbol</field>
+        <field name="res_model">v_binance.symbol</field>
+        <field name="view_mode">list,form</field>
+    </record>
+</odoo>

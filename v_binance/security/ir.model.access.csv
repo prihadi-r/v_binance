@@ -1,0 +1,10 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_v_binance_timeframe_user,v_binance.timeframe.user,model_v_binance_timeframe,group_v_binance_user,1,0,0,0
+access_v_binance_timeframe_manager,v_binance.timeframe.manager,model_v_binance_timeframe,group_v_binance_manager,1,1,1,1
+access_v_binance_symbol_user,v_binance.symbol.user,model_v_binance_symbol,group_v_binance_user,1,0,0,0
+access_v_binance_symbol_manager,v_binance.symbol.manager,model_v_binance_symbol,group_v_binance_manager,1,1,1,1
+access_v_binance_run_user,v_binance.run.user,model_v_binance_run,group_v_binance_user,1,0,0,0
+access_v_binance_run_manager,v_binance.run.manager,model_v_binance_run,group_v_binance_manager,1,1,1,1
+access_v_binance_line_user,v_binance.line.user,model_v_binance_line,group_v_binance_user,1,0,0,0
+access_v_binance_line_manager,v_binance.line.manager,model_v_binance_line,group_v_binance_manager,1,1,1,1
+access_v_binance_backfill_wizard_user,v_binance.backfill.wizard.user,model_v_binance_backfill_wizard,group_v_binance_user,1,1,1,1

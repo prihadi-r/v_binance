@@ -1,0 +1,320 @@
+# -*- coding: utf-8 -*-
+"""Logika pemindaian Binance untuk timeframe 6H / 1D / 1W / 1M.
+
+Modul ini sengaja bebas dari Odoo supaya bisa diuji tanpa database: input
+berupa dict konfigurasi + klien HTTP, output berupa dict biasa. Lapisan Odoo
+(``v_binance.run``) yang menyimpan hasilnya.
+"""
+from __future__ import annotations
+
+import logging
+import time
+from datetime import datetime, timedelta, timezone
+from typing import Dict, Iterable, List, Optional
+
+from . import indicators
+from .binance_client import BinanceClient, BinanceError, parse_kline
+
+_logger = logging.getLogger(__name__)
+
+QUOTE_ASSET = "USDT"
+
+# Stablecoin, fiat, token emas dan token saham: bukan objek analisis teknikal.
+EXCLUDED_BASES = frozenset({
+    "USDC", "FDUSD", "TUSD", "BUSD", "DAI", "USDP", "AEUR", "EUR", "GBP",
+    "USD1", "RLUSD", "USDE", "USDS", "PYUSD", "XUSD", "USDQ", "BFUSD",
+    "WBTC", "XAUT", "PAXG", "BUIDL", "FDUSD",
+})
+
+# Default mengikuti hasil kalibrasi di REVIEW.md:
+# |MACD%| p50 terukur: 6h 0.95, 1d 2.65, 1w 7.9, 1M 12.9 -> batas ~3x p50
+# porsi ADX <= 20 pada 1M hanya 6.5% (median 34), jadi band ADX dimatikan di 1M.
+DEFAULT_TIMEFRAMES: List[dict] = [
+    {"code": "6H", "name": "6 Jam", "sequence": 10, "interval": "6h",
+     "limit": 1000, "min_bars": 300, "top_n": 20, "macd_pct_max": 3.0,
+     "adx_band": True, "adx_min": 0.0, "adx_max": 25.0, "slope_bars": 1,
+     "buffer_s": 15},
+    {"code": "1D", "name": "1 Hari", "sequence": 20, "interval": "1d",
+     "limit": 1000, "min_bars": 300, "top_n": 20, "macd_pct_max": 7.0,
+     "adx_band": True, "adx_min": 0.0, "adx_max": 25.0, "slope_bars": 1,
+     "buffer_s": 20},
+    {"code": "1W", "name": "1 Minggu", "sequence": 30, "interval": "1w",
+     "limit": 1000, "min_bars": 200, "top_n": 30, "macd_pct_max": 18.0,
+     "adx_band": True, "adx_min": 0.0, "adx_max": 25.0, "slope_bars": 1,
+     "buffer_s": 30},
+    {"code": "1M", "name": "1 Bulan", "sequence": 40, "interval": "1M",
+     "limit": 1000, "min_bars": 100, "top_n": 40, "macd_pct_max": 35.0,
+     "adx_band": False, "adx_min": 0.0, "adx_max": 30.0, "slope_bars": 2,
+     "buffer_s": 30},
+]
+
+TF_CODES = tuple(tf["code"] for tf in DEFAULT_TIMEFRAMES)
+TF_INTERVALS = {"6H": "6h", "1D": "1d", "1W": "1w", "1M": "1M"}
+
+
+# --------------------------------------------------------------------- waktu
+def _to_ms(moment: datetime) -> int:
+    return int(moment.timestamp() * 1000)
+
+
+def last_closed_start(code: str, now_utc: datetime) -> datetime:
+    """Waktu buka (UTC) candle terakhir yang sudah close untuk sebuah timeframe.
+
+    Binance memakai UTC: 6H pada 00/06/12/18, 1D pada 00:00, 1W dibuka Senin
+    00:00, 1M dibuka tanggal 1 00:00.
+    """
+    now_utc = now_utc.astimezone(timezone.utc)
+    if code == "6H":
+        current = now_utc.replace(minute=0, second=0, microsecond=0)
+        current -= timedelta(hours=current.hour % 6)
+        return current - timedelta(hours=6)
+    if code == "1D":
+        current = now_utc.replace(hour=0, minute=0, second=0, microsecond=0)
+        return current - timedelta(days=1)
+    if code == "1W":
+        midnight = now_utc.replace(hour=0, minute=0, second=0, microsecond=0)
+        monday = midnight - timedelta(days=midnight.weekday())
+        return monday - timedelta(days=7)
+    if code == "1M":
+        first = now_utc.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        if first.month == 1:
+            return first.replace(year=first.year - 1, month=12)
+        return first.replace(month=first.month - 1)
+    raise ValueError(f"timeframe tidak dikenal: {code}")
+
+
+def next_close(code: str, now_utc: datetime) -> datetime:
+    """Waktu buka candle berikutnya (= saat candle berjalan ditutup)."""
+    now_utc = now_utc.astimezone(timezone.utc)
+    if code == "6H":
+        current = now_utc.replace(minute=0, second=0, microsecond=0)
+        current -= timedelta(hours=current.hour % 6)
+        return current + timedelta(hours=6)
+    if code == "1D":
+        current = now_utc.replace(hour=0, minute=0, second=0, microsecond=0)
+        return current + timedelta(days=1)
+    if code == "1W":
+        midnight = now_utc.replace(hour=0, minute=0, second=0, microsecond=0)
+        return midnight - timedelta(days=midnight.weekday()) + timedelta(days=7)
+    if code == "1M":
+        first = now_utc.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        if first.month == 12:
+            return first.replace(year=first.year + 1, month=1)
+        return first.replace(month=first.month + 1)
+    raise ValueError(f"timeframe tidak dikenal: {code}")
+
+
+# ------------------------------------------------------------------- universe
+def is_tradable(symbol: str, quote: str = QUOTE_ASSET) -> bool:
+    if not symbol.endswith(quote):
+        return False
+    base = symbol[: -len(quote)]
+    if not base or base in EXCLUDED_BASES:
+        return False
+    # hindari pasangan aneh seperti "USDTUSDT"
+    return base != quote
+
+
+def select_universe(tickers: Iterable[dict], top_n: int,
+                    quote: str = QUOTE_ASSET) -> List[dict]:
+    """Top N pasangan berdasarkan turnover 24 jam."""
+    rows = []
+    for ticker in tickers:
+        symbol = ticker.get("symbol", "")
+        if not is_tradable(symbol, quote):
+            continue
+        try:
+            quote_volume = float(ticker.get("quoteVolume") or 0.0)
+            last_price = float(ticker.get("lastPrice") or 0.0)
+        except (TypeError, ValueError):
+            continue
+        if quote_volume <= 0:
+            continue
+        rows.append({"symbol": symbol, "quote_volume": quote_volume,
+                     "last_price": last_price})
+    rows.sort(key=lambda item: item["quote_volume"], reverse=True)
+    return rows[:top_n]
+
+
+# -------------------------------------------------------------------- metrik
+def candle_series(candles: List[dict]) -> dict:
+    """Indikator dihitung sekali untuk seluruh seri (EMA/RMA bersifat kausal)."""
+    closes = [c["close"] for c in candles]
+    highs = [c["high"] for c in candles]
+    lows = [c["low"] for c in candles]
+    return {
+        "closes": closes,
+        "macd": indicators.macd(closes),
+        "dmi": indicators.dmi(highs, lows, closes),
+        "turnover_30": _turnover_window(candles, 30),
+    }
+
+
+def _turnover_window(candles: List[dict], window: int) -> float:
+    tail = candles[-window:] if window else candles
+    return sum(c.get("quote_volume", 0.0) for c in tail)
+
+
+def evaluate_at(series: dict, cfg: dict, index: int) -> Optional[dict]:
+    """Nilai indikator pada ``index`` + keputusan lolos/tidak.
+
+    Mengembalikan ``None`` bila bar belum matang (warm-up belum selesai).
+    """
+    closes = series["closes"]
+    if not closes:
+        return None
+    if index < 0:
+        index += len(closes)
+    if not 0 <= index < len(closes):
+        return None
+
+    slack = max(1, int(cfg.get("slope_bars") or 1))
+    reference = index - slack
+    if reference < 0:
+        return None
+
+    macd_line = series["macd"]["macd"]
+    macd_signal = series["macd"]["signal"]
+    adx = series["dmi"]["adx"]
+    plus_di = series["dmi"]["plus_di"]
+    minus_di = series["dmi"]["minus_di"]
+
+    values = (macd_line[index], macd_signal[index], macd_signal[reference],
+              adx[index], adx[reference])
+    if any(value is None for value in values):
+        return None
+
+    close = closes[index]
+    macd_value = macd_line[index]
+    macd_pct = 100.0 * macd_value / close if close else 0.0
+
+    signal_up = macd_signal[index] > macd_signal[reference]
+    adx_up = adx[index] > adx[reference]
+    macd_ok = abs(macd_pct) <= float(cfg["macd_pct_max"])
+    if cfg.get("adx_band"):
+        adx_ok = float(cfg["adx_min"]) <= adx[index] <= float(cfg["adx_max"])
+    else:
+        adx_ok = True
+
+    return {
+        "close": close,
+        "macd": macd_value,
+        "macd_pct": macd_pct,
+        "macd_signal": macd_signal[index],
+        "adx": adx[index],
+        "plus_di": plus_di[index],
+        "minus_di": minus_di[index],
+        "signal_up": bool(signal_up),
+        "adx_up": bool(adx_up),
+        "macd_ok": bool(macd_ok),
+        "adx_ok": bool(adx_ok),
+        "matched": bool(signal_up and adx_up and macd_ok and adx_ok),
+        "turnover_m": series["turnover_30"] / 1e6,
+    }
+
+
+# ---------------------------------------------------------------------- scan
+def closed_candles(raw_klines: List[list], now_ms: int) -> List[dict]:
+    """Baris klines -> candle yang sudah close saja (tidak ada repaint)."""
+    candles = []
+    for raw in raw_klines:
+        candle = parse_kline(raw)
+        if candle["close_time"] < now_ms:
+            candles.append(candle)
+    return candles
+
+
+def scan_symbol(client: BinanceClient, symbol: str, cfg: dict,
+                now_ms: int) -> dict:
+    """Ambil candle, hitung, evaluasi. Tidak pernah melempar: error jadi status."""
+    try:
+        raw = client.klines(symbol, cfg["interval"], int(cfg["limit"]))
+    except BinanceError as exc:
+        return {"symbol": symbol, "status": "error", "note": str(exc)[:255]}
+    candles = closed_candles(raw, now_ms)
+    if len(candles) < int(cfg["min_bars"]):
+        return {"symbol": symbol, "status": "skipped",
+                "bars": len(candles),
+                "note": f"riwayat {len(candles)} bar < minimal {cfg['min_bars']}"}
+    series = candle_series(candles)
+    metrics = evaluate_at(series, cfg, -1)
+    if metrics is None:
+        return {"symbol": symbol, "status": "skipped", "bars": len(candles),
+                "note": "warm-up indikator belum selesai"}
+    metrics.update({"symbol": symbol, "status": "ok", "bars": len(candles)})
+    return metrics
+
+
+def scan(client: BinanceClient, cfg: dict, now_ms: int,
+         top_n: int | None = None, symbols: List[str] | None = None) -> dict:
+    """Satu putaran scan untuk satu timeframe.
+
+    ``symbols`` (opsional) membatasi universe; default dari turnover 24 jam.
+    """
+    started = time.time()
+    universe = []
+    if symbols:
+        for symbol in symbols:
+            universe.append({"symbol": symbol, "quote_volume": 0.0,
+                             "last_price": 0.0})
+    else:
+        tickers = client.tickers_24h()
+        universe = select_universe(tickers, int(top_n or cfg["top_n"]))
+
+    rows, errors = [], []
+    for item in universe:
+        result = scan_symbol(client, item["symbol"], cfg, now_ms)
+        result["vol_24h_m"] = (item.get("quote_volume") or 0.0) / 1e6
+        rows.append(result)
+        if result["status"] != "ok":
+            errors.append(result)
+
+    ok_rows = [row for row in rows if row["status"] == "ok"]
+    return {
+        "rows": rows,
+        "ok": ok_rows,
+        "matched": [row for row in ok_rows if row["matched"]],
+        "skipped": errors,
+        "duration": time.time() - started,
+    }
+
+
+def backfill(client: BinanceClient, cfg: dict, now_ms: int, candles_count: int,
+             top_n: int | None = None,
+             symbols: List[str] | None = None) -> Dict[int, List[dict]]:
+    """Simulasikan kondisi untuk ``candles_count`` candle terakhir yang sudah close.
+
+    Dipakai agar grafik langsung punya deret waktu, bukan satu titik. Hasil:
+    ``{open_time_ms: [row, ...]}``.
+    """
+    if symbols:
+        universe = [{"symbol": s, "quote_volume": 0.0} for s in symbols]
+    else:
+        tickers = client.tickers_24h()
+        universe = select_universe(tickers, int(top_n or cfg["top_n"]))
+
+    snapshots: Dict[int, List[dict]] = {}
+    for item in universe:
+        try:
+            raw = client.klines(item["symbol"], cfg["interval"],
+                                int(cfg["limit"]))
+        except BinanceError as exc:
+            _logger.warning("backfill %s: %s", item["symbol"], exc)
+            continue
+        closed = closed_candles(raw, now_ms)
+        if len(closed) < int(cfg["min_bars"]):
+            continue
+        series = candle_series(closed)
+        start = max(0, len(closed) - int(candles_count))
+        for index in range(start, len(closed)):
+            metrics = evaluate_at(series, cfg, index)
+            if metrics is None:
+                continue
+            metrics.update({
+                "symbol": item["symbol"],
+                "status": "ok",
+                "bars": index + 1,
+                "vol_24h_m": (item.get("quote_volume") or 0.0) / 1e6,
+            })
+            snapshots.setdefault(closed[index]["open_time"], []).append(metrics)
+    return snapshots

@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Placeholder board; post_init_hook mengisi kolom berisi aksi nyata,
+         karena board hanya menerima id numerik pada atribut name. -->
+    <record id="view_v_binance_board_form" model="ir.ui.view">
+        <field name="name">v_binance.dashboard</field>
+        <field name="model">board.board</field>
+        <field name="arch" type="xml">
+            <form string="Binance Dashboard">
+                <board style="1-1">
+                    <column/>
+                    <column/>
+                </board>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_v_binance_dashboard" model="ir.actions.act_window">
+        <field name="name">Binance Dashboard</field>
+        <field name="res_model">board.board</field>
+        <field name="view_mode">form</field>
+        <field name="view_id" ref="view_v_binance_board_form"/>
+        <field name="context">{'disable_toolbar': True}</field>
+    </record>
+
+    <!-- Aksi yang dipasang pada dashboard -->
+    <record id="action_v_binance_dash_signals" model="ir.actions.act_window">
+        <field name="name">Sinyal per Simbol</field>
+        <field name="res_model">v_binance.line</field>
+        <field name="view_mode">graph,pivot,list</field>
+        <field name="view_id" ref="view_v_binance_line_graph_signals"/>
+        <field name="domain">[('matched', '=', True)]</field>
+        <field name="context">{'search_default_group_symbol': 1}</field>
+    </record>
+
+    <record id="action_v_binance_dash_macd" model="ir.actions.act_window">
+        <field name="name">MACD % per Candle</field>
+        <field name="res_model">v_binance.run</field>
+        <field name="view_mode">graph,pivot,list</field>
+        <field name="view_id" ref="view_v_binance_run_graph_macd"/>
+        <field name="domain">[('timeframe_code', '=', '1D')]</field>
+    </record>
+
+    <record id="action_v_binance_dash_adx" model="ir.actions.act_window">
+        <field name="name">ADX per Candle</field>
+        <field name="res_model">v_binance.run</field>
+        <field name="view_mode">graph,pivot,list</field>
+        <field name="view_id" ref="view_v_binance_run_graph_adx"/>
+        <field name="domain">[('timeframe_code', '=', '1D')]</field>
+    </record>
+
+    <record id="action_v_binance_dash_timeframes" model="ir.actions.act_window">
+        <field name="name">Sinyal per Timeframe</field>
+        <field name="res_model">v_binance.run</field>
+        <field name="view_mode">graph,pivot,list</field>
+        <field name="view_id" ref="view_v_binance_run_graph_timeframe"/>
+    </record>
+
+    <record id="action_v_binance_dash_runs" model="ir.actions.act_window">
+        <field name="name">Scan Terakhir</field>
+        <field name="res_model">v_binance.run</field>
+        <field name="view_mode">list,form</field>
+        <field name="view_id" ref="view_v_binance_run_list"/>
+        <field name="limit">12</field>
+        <field name="context">{'search_default_group_timeframe': 0}</field>
+    </record>
+
+    <record id="action_v_binance_dash_pivot" model="ir.actions.act_window">
+        <field name="name">Pivot Sinyal</field>
+        <field name="res_model">v_binance.line</field>
+        <field name="view_mode">pivot,graph,list</field>
+        <field name="view_id" ref="view_v_binance_line_pivot"/>
+        <field name="domain">[('matched', '=', True)]</field>
+    </record>
+
+    <!-- disusun ulang setiap modul dimuat/upgrade, memakai id aksi terbaru -->
+    <function model="v_binance.dashboard" name="rebuild"/>
+</odoo>

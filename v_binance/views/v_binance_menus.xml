@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <menuitem id="menu_v_binance_root" name="Binance"
+              sequence="75" web_icon="v_binance,static/description/icon.png"/>
+
+    <menuitem id="menu_v_binance_dashboard" name="Dashboard"
+              parent="menu_v_binance_root" sequence="5"
+              action="action_v_binance_dashboard"/>
+
+    <menuitem id="menu_v_binance_signals" name="Sinyal"
+              parent="menu_v_binance_root" sequence="10"
+              action="action_v_binance_line_signals"/>
+
+    <menuitem id="menu_v_binance_analysis" name="Analisis"
+              parent="menu_v_binance_root" sequence="20"/>
+    <menuitem id="menu_v_binance_macd" name="MACD %"
+              parent="menu_v_binance_analysis" sequence="10"
+              action="action_v_binance_run_macd"/>
+    <menuitem id="menu_v_binance_pivot" name="Pivot"
+              parent="menu_v_binance_analysis" sequence="20"
+              action="action_v_binance_line_pivot"/>
+
+    <menuitem id="menu_v_binance_runs" name="Scan"
+              parent="menu_v_binance_root" sequence="30"
+              action="action_v_binance_run"/>
+
+    <menuitem id="menu_v_binance_symbols" name="Simbol"
+              parent="menu_v_binance_root" sequence="40"
+              action="action_v_binance_symbol"/>
+
+    <menuitem id="menu_v_binance_config" name="Konfigurasi"
+              parent="menu_v_binance_root" sequence="90"
+              groups="v_binance.group_v_binance_manager"/>
+    <menuitem id="menu_v_binance_timeframes" name="Timeframe"
+              parent="menu_v_binance_config" sequence="10"
+              action="action_v_binance_timeframe"/>
+</odoo>
