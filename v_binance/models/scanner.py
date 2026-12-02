@@ -229,6 +229,10 @@ def evaluate_at(series: dict, cfg: dict, index: int) -> Optional[dict]:
     hist = macd_line[index] - macd_signal[index]
     adx_above3 = (index >= 2
                   and all((adx[index - k] or 0.0) >= ADX_CROSS_LEVEL for k in range(3)))
+    macd_above3 = (index >= 2
+                   and all((macd_line[index - k] or 0.0) > 0 for k in range(3)))
+    macd_below3 = (index >= 2
+                   and all((macd_line[index - k] or 0.0) < 0 for k in range(3)))
     return {
         "close": close,
         "macd": macd_value,
@@ -241,6 +245,8 @@ def evaluate_at(series: dict, cfg: dict, index: int) -> Optional[dict]:
         "adx": adx[index],
         "adx_prev": adx[index - 1],
         "adx_above3": adx_above3,
+        "macd_above3": macd_above3,
+        "macd_below3": macd_below3,
         "adx_cross_up_bars": _bars_ago_up_adx(),
         "macd_cross_up_bars": _bars_ago_zero(1),
         "macd_cross_down_bars": _bars_ago_zero(-1),
@@ -531,19 +537,23 @@ def strong_scan(client: BinanceClient, lookback: int = 5,
             return None
 
         def conditions(metrics, direction):
-            # ADX >= 20 selama 3 bar berturut-turut = tren sedang kuat
-            adx_ok = metrics["adx_above3"]
+            # Dua cara ADX menyatakan tren kuat:
+            #   1. baru menembus 20 dari bawah, atau
+            #   2. sudah >= 20 selama 3 bar berturut-turut.
+            adx_ok = bool(metrics["adx_above3"] or metrics["adx_cross_up_bars"] >= 0)
+            macd_up = bool(metrics["macd_cross_up_bars"] >= 0 or metrics["macd_above3"])
+            macd_down = bool(metrics["macd_cross_down_bars"] >= 0 or metrics["macd_below3"])
             if direction == "up":
                 return [adx_ok, metrics["plus_di"] > metrics["minus_di"],
-                        metrics["macd"] > 0, metrics["hist"] > 0]
+                        macd_up, metrics["hist"] > 0]
             return [adx_ok, metrics["plus_di"] < metrics["minus_di"],
-                    metrics["macd"] < 0, metrics["hist"] < 0]
+                    macd_down, metrics["hist"] < 0]
 
         row = {"symbol": symbol, "flags": {}, "tf": {}}
         for direction in ("up", "down"):
             scores = {code: conditions(m, direction) for code, m in flags.items()}
             row["tf"][direction] = {
-                code: {"adx3": c[0], "di": c[1], "macd": c[2], "hist": c[3],
+                code: {"adx_ok": c[0], "di": c[1], "macd": c[2], "hist": c[3],
                        "adx_strong": (flags[code]["adx"] >= 20.0
                                       and flags[code]["adx"] > (flags[code]["adx_prev"] or 0.0)),
                        "full": all(c)}
