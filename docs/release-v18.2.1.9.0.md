@@ -63,6 +63,12 @@ yang membuat dashboard tidak bisa diatur.
 29 test otomatis tanpa jaringan: indikator (7), scanner & kalender (10), alur simpan scan (7),
 peringkat tren (5).
 
+## Dokumentasi & lisensi
+
+- **LICENSE** ditambahkan: GNU LGPL-3.0, terdeteksi GitHub sebagai `LGPL-3.0`.
+- README diperbarui: screenshot dashboard terbaru (tren + peringkat + label persen), bagian
+  peringkat tren 7 hari, tabel verifikasi TradingView, dan konfigurasi `trend_*`.
+
 ## Instalasi
 
 ```bash
