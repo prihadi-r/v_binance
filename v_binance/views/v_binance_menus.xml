@@ -13,9 +13,12 @@
 
     <menuitem id="menu_v_binance_analysis" name="Analisis"
               parent="menu_v_binance_root" sequence="20"/>
-    <menuitem id="menu_v_binance_macd" name="MACD %"
+    <menuitem id="menu_v_binance_macd" name="MACD % Top 5"
               parent="menu_v_binance_analysis" sequence="10"
-              action="action_v_binance_run_macd"/>
+              action="action_v_binance_top5_macd"/>
+    <menuitem id="menu_v_binance_adx" name="ADX Top 5"
+              parent="menu_v_binance_analysis" sequence="15"
+              action="action_v_binance_top5_adx"/>
     <menuitem id="menu_v_binance_pivot" name="Pivot"
               parent="menu_v_binance_analysis" sequence="20"
               action="action_v_binance_line_pivot"/>

@@ -12,12 +12,14 @@ dengan id hasil ``env.ref``. Metode ini dipanggil dua kali:
 """
 import logging
 
+from xml.sax.saxutils import escape
+
 from odoo import api, models
 
 _logger = logging.getLogger(__name__)
 
 _MATCHED_DOMAIN = "[('matched', '=', True)]"
-_DAILY_DOMAIN = "[('timeframe_code', '=', '1D')]"
+_TOP5_DAILY = "[('rank', '<=', 5), ('timeframe_code', '=', '1D')]"
 
 # domain wajib ditulis pada atribut <action>: board.BoardAction hanya membaca
 # atribut itu, bukan domain milik record act_window.
@@ -25,8 +27,8 @@ DASHBOARD_LAYOUT = [
     ("action_v_binance_dash_signals", "graph", "Sinyal per Simbol", _MATCHED_DOMAIN),
     ("action_v_binance_dash_timeframes", "graph", "Sinyal per Timeframe", None),
     ("action_v_binance_dash_runs", "list", "Scan Terakhir", None),
-    ("action_v_binance_dash_macd", "graph", "MACD % 1D", _DAILY_DOMAIN),
-    ("action_v_binance_dash_adx", "graph", "ADX 1D", _DAILY_DOMAIN),
+    ("action_v_binance_dash_macd", "graph", "MACD % Top 5 (1D)", _TOP5_DAILY),
+    ("action_v_binance_dash_adx", "graph", "ADX Top 5 (1D)", _TOP5_DAILY),
     ("action_v_binance_dash_pivot", "pivot", "Pivot Sinyal", _MATCHED_DOMAIN),
 ]
 
@@ -50,7 +52,7 @@ class VBinanceDashboard(models.AbstractModel):
                 action = self.env.ref("v_binance.%s" % xmlid)
             except ValueError:
                 continue
-            domain_attr = (' domain="%s"' % domain) if domain else ""
+            domain_attr = (' domain="%s"' % escape(domain)) if domain else ""
             columns[found % 2].append(
                 '<action name="%d" string="%s" view_mode="%s"%s/>'
                 % (action.id, label, view_mode, domain_attr))

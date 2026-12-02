@@ -281,7 +281,8 @@ def scan(client: BinanceClient, cfg: dict, now_ms: int,
 
 def backfill(client: BinanceClient, cfg: dict, now_ms: int, candles_count: int,
              top_n: int | None = None,
-             symbols: List[str] | None = None) -> Dict[int, List[dict]]:
+             symbols: List[str] | None = None,
+             end_ms: int | None = None) -> Dict[int, List[dict]]:
     """Simulasikan kondisi untuk ``candles_count`` candle terakhir yang sudah close.
 
     Dipakai agar grafik langsung punya deret waktu, bukan satu titik. Hasil:
@@ -309,6 +310,8 @@ def backfill(client: BinanceClient, cfg: dict, now_ms: int, candles_count: int,
         for index in range(start, len(closed)):
             metrics = evaluate_at(series, cfg, index)
             if metrics is None:
+                continue
+            if end_ms is not None and closed[index]["open_time"] >= end_ms:
                 continue
             metrics.update({
                 "symbol": item["symbol"],

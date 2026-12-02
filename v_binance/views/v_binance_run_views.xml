@@ -108,29 +108,7 @@
         </field>
     </record>
 
-    <record id="view_v_binance_run_graph_macd" model="ir.ui.view">
-        <field name="name">v_binance.run.graph.macd</field>
-        <field name="model">v_binance.run</field>
-        <field name="arch" type="xml">
-            <graph string="MACD % rata-rata per Candle" type="line">
-                <field name="candle_time" type="row" interval="day"/>
-                <field name="timeframe_code" type="col"/>
-                <field name="avg_macd_pct" type="measure"/>
-            </graph>
-        </field>
-    </record>
 
-    <record id="view_v_binance_run_graph_adx" model="ir.ui.view">
-        <field name="name">v_binance.run.graph.adx</field>
-        <field name="model">v_binance.run</field>
-        <field name="arch" type="xml">
-            <graph string="ADX rata-rata per Candle" type="line">
-                <field name="candle_time" type="row" interval="day"/>
-                <field name="timeframe_code" type="col"/>
-                <field name="avg_adx" type="measure"/>
-            </graph>
-        </field>
-    </record>
 
     <record id="view_v_binance_run_pivot" model="ir.ui.view">
         <field name="name">v_binance.run.pivot</field>
@@ -172,21 +150,7 @@
         </field>
     </record>
 
-    <record id="action_v_binance_run_macd" model="ir.actions.act_window">
-        <field name="name">MACD % per Candle</field>
-        <field name="res_model">v_binance.run</field>
-        <field name="view_mode">graph,pivot,list</field>
-        <field name="view_id" ref="view_v_binance_run_graph_macd"/>
-        <field name="search_view_id" ref="view_v_binance_run_search"/>
-    </record>
 
-    <record id="action_v_binance_run_adx" model="ir.actions.act_window">
-        <field name="name">ADX per Candle</field>
-        <field name="res_model">v_binance.run</field>
-        <field name="view_mode">graph,pivot,list</field>
-        <field name="view_id" ref="view_v_binance_run_graph_adx"/>
-        <field name="search_view_id" ref="view_v_binance_run_search"/>
-    </record>
 
     <record id="action_v_binance_run" model="ir.actions.act_window">
         <field name="name">Scan</field>

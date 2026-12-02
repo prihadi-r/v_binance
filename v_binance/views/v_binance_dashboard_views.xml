@@ -34,19 +34,17 @@
     </record>
 
     <record id="action_v_binance_dash_macd" model="ir.actions.act_window">
-        <field name="name">MACD % per Candle</field>
-        <field name="res_model">v_binance.run</field>
+        <field name="name">MACD % Top 5</field>
+        <field name="res_model">v_binance.line</field>
         <field name="view_mode">graph,pivot,list</field>
-        <field name="view_id" ref="view_v_binance_run_graph_macd"/>
-        <field name="domain">[('timeframe_code', '=', '1D')]</field>
+        <field name="view_id" ref="view_v_binance_line_graph_top_macd"/>
     </record>
 
     <record id="action_v_binance_dash_adx" model="ir.actions.act_window">
-        <field name="name">ADX per Candle</field>
-        <field name="res_model">v_binance.run</field>
+        <field name="name">ADX Top 5</field>
+        <field name="res_model">v_binance.line</field>
         <field name="view_mode">graph,pivot,list</field>
-        <field name="view_id" ref="view_v_binance_run_graph_adx"/>
-        <field name="domain">[('timeframe_code', '=', '1D')]</field>
+        <field name="view_id" ref="view_v_binance_line_graph_top_adx"/>
     </record>
 
     <record id="action_v_binance_dash_timeframes" model="ir.actions.act_window">

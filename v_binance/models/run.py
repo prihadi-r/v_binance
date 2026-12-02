@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 import logging
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from odoo import api, fields, models
 from odoo.exceptions import UserError
@@ -168,6 +168,8 @@ class VBinanceRun(models.Model):
             [row["symbol"] for row in rows],
             prices={row["symbol"]: row.get("close") for row in rows},
             volumes={row["symbol"]: row.get("vol_24h_m") for row in rows})
+        ranked = sorted(rows, key=lambda row: row.get("vol_24h_m") or 0.0, reverse=True)
+        ranks = {id(row): position + 1 for position, row in enumerate(ranked)}
         values = []
         for row in rows:
             values.append({
@@ -188,6 +190,7 @@ class VBinanceRun(models.Model):
                 "vol_24h_m": row.get("vol_24h_m") or 0.0,
                 "turnover_m": row.get("turnover_m") or 0.0,
                 "bars": row.get("bars") or 0,
+                "rank": ranks.get(id(row), 0),
             })
         return self.env["v_binance.line"].create(values)
 
@@ -218,8 +221,12 @@ class VBinanceRun(models.Model):
 
     # ------------------------------------------------------------ backfill
     @api.model
-    def _backfill_timeframe(self, timeframe, count=30):
-        """Bangun riwayat N candle terakhir supaya grafik langsung berisi."""
+    def _backfill_timeframe(self, timeframe, count=30, end_date=None):
+        """Bangun riwayat N candle terakhir sampai ``end_date`` (inklusif).
+
+        ``end_date`` dihitung dalam UTC: candle dengan open_time >= end_date+1 hari
+        dilewati, sehingga data berhenti di hari yang diminta (mis. kemarin).
+        """
         cfg = timeframe._scanner_config()
         client = self._client()
         try:
@@ -227,7 +234,12 @@ class VBinanceRun(models.Model):
         except BinanceError:
             now_ms = int(datetime.now(timezone.utc).timestamp() * 1000)
 
-        snapshots = scanner.backfill(client, cfg, now_ms, int(count))
+        end_ms = None
+        if end_date:
+            day = datetime.combine(end_date, datetime.min.time()).replace(
+                tzinfo=timezone.utc) + timedelta(days=1)
+            end_ms = int(day.timestamp() * 1000)
+        snapshots = scanner.backfill(client, cfg, now_ms, int(count), end_ms=end_ms)
         created = 0
         for open_ms in sorted(snapshots):
             candle = datetime.fromtimestamp(open_ms / 1000, timezone.utc)
@@ -294,3 +306,7 @@ class VBinanceLine(models.Model):
     vol_24h_m = fields.Float(string="Turnover 24 Jam (juta)", digits=(16, 2))
     turnover_m = fields.Float(string="Turnover TF (juta)", digits=(16, 2))
     bars = fields.Integer(string="Bar")
+    rank = fields.Integer(
+        string="Peringkat", index=True, default=0,
+        help="Urutan turnover 24 jam pada scan itu: 1 = terbesar. "
+             "Dipakai grafik 'top 5 crypto'.")

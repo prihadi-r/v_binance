@@ -127,6 +127,32 @@
         </field>
     </record>
 
+
+    <!-- Grafik per simbol: 5 kripto teratas (rank <= 5), satu garis per simbol -->
+    <record id="view_v_binance_line_graph_top_macd" model="ir.ui.view">
+        <field name="name">v_binance.line.graph.top.macd</field>
+        <field name="model">v_binance.line</field>
+        <field name="arch" type="xml">
+            <graph string="MACD % — Top 5 Crypto" type="line">
+                <field name="candle_time" type="row"/>
+                <field name="symbol_id" type="col"/>
+                <field name="macd_pct" type="measure"/>
+            </graph>
+        </field>
+    </record>
+
+    <record id="view_v_binance_line_graph_top_adx" model="ir.ui.view">
+        <field name="name">v_binance.line.graph.top.adx</field>
+        <field name="model">v_binance.line</field>
+        <field name="arch" type="xml">
+            <graph string="ADX — Top 5 Crypto" type="line">
+                <field name="candle_time" type="row"/>
+                <field name="symbol_id" type="col"/>
+                <field name="adx" type="measure"/>
+            </graph>
+        </field>
+    </record>
+
     <record id="action_v_binance_line_signals" model="ir.actions.act_window">
         <field name="name">Sinyal</field>
         <field name="res_model">v_binance.line</field>
@@ -144,5 +170,25 @@
         <field name="view_mode">pivot,graph,list</field>
         <field name="view_id" ref="view_v_binance_line_pivot"/>
         <field name="search_view_id" ref="view_v_binance_line_search"/>
+    </record>
+
+    <record id="action_v_binance_top5_macd" model="ir.actions.act_window">
+        <field name="name">MACD % Top 5</field>
+        <field name="res_model">v_binance.line</field>
+        <field name="view_mode">graph,pivot,list</field>
+        <field name="view_id" ref="view_v_binance_line_graph_top_macd"/>
+        <field name="search_view_id" ref="view_v_binance_line_search"/>
+        <field name="domain">[('rank', '&lt;=', 5)]</field>
+        <field name="context">{'search_default_filter_1d': 1}</field>
+    </record>
+
+    <record id="action_v_binance_top5_adx" model="ir.actions.act_window">
+        <field name="name">ADX Top 5</field>
+        <field name="res_model">v_binance.line</field>
+        <field name="view_mode">graph,pivot,list</field>
+        <field name="view_id" ref="view_v_binance_line_graph_top_adx"/>
+        <field name="search_view_id" ref="view_v_binance_line_search"/>
+        <field name="domain">[('rank', '&lt;=', 5)]</field>
+        <field name="context">{'search_default_filter_1d': 1}</field>
     </record>
 </odoo>
