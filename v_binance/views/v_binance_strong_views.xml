@@ -9,16 +9,16 @@
                   decoration-danger="direction == 'down'">
                 <field name="rank"/>
                 <field name="name" string="Simbol"/>
+                <field name="candle_6h"/>
                 <field name="match_count" string="TF"/>
-                <field name="score"/>
+                <field name="adx_6h"/>
+                <field name="hist_6h"/>
                 <field name="adx" optional="hide"/>
+                <field name="adx_1w" optional="hide"/>
+                <field name="hist_1w" optional="hide"/>
+                <field name="score" optional="hide"/>
                 <field name="symbol_id" optional="hide"/>
-                <field name="plus_di" optional="hide"/>
-                <field name="minus_di" optional="hide"/>
-                <field name="hist" optional="hide"/>
-                <field name="macd" optional="hide"/>
                 <field name="detail" optional="hide"/>
-                <field name="direction" optional="hide"/>
                 <field name="date" optional="hide"/>
             </list>
         </field>

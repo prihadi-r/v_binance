@@ -11,7 +11,7 @@ yang sama (konfluensi):
 Peringkat memakai jumlah timeframe yang cocok, lalu ADX 1D tertinggi.
 """
 import logging
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from odoo import api, fields, models
 
@@ -47,6 +47,13 @@ class VBinanceStrong(models.Model):
     minus_di = fields.Float(string="-DI 1D", digits=(8, 4), aggregator="avg")
     macd = fields.Float(string="MACD 1D", digits=(16, 8), aggregator="avg")
     hist = fields.Float(string="Histogram 1D", digits=(16, 8), aggregator="avg")
+    candle_6h = fields.Datetime(
+        string="Candle 6H", index=True,
+        help="Waktu buka candle 6H yang menjadi dasar snapshot ini.")
+    adx_6h = fields.Float(string="ADX 6H", digits=(8, 4), aggregator="avg")
+    hist_6h = fields.Float(string="Histogram 6H", digits=(16, 8), aggregator="avg")
+    adx_1w = fields.Float(string="ADX 1W", digits=(8, 4), aggregator="avg")
+    hist_1w = fields.Float(string="Histogram 1W", digits=(16, 8), aggregator="avg")
     is_latest = fields.Boolean(string="Snapshot Terakhir", default=False, index=True)
     name = fields.Char(compute="_compute_name", store=True)
 
@@ -101,7 +108,13 @@ class VBinanceStrong(models.Model):
             self.search([("is_latest", "=", True)]).write({"is_latest": False})
             return 0
 
-        date = next((row.get("date") for row in rows if row.get("date")), None)
+        # basis waktu = candle 6H (paling cepat berubah)
+        def _six(row):
+            return (row.get("tf_metrics") or {}).get("6H") or {}
+
+        date = next((_six(row).get("date") for row in rows if _six(row).get("date")), None)
+        if not date:
+            date = next((row.get("date") for row in rows if row.get("date")), None)
         if not date:
             return 0
 
@@ -115,8 +128,16 @@ class VBinanceStrong(models.Model):
                                         cfg["mode"], cfg["entry_tf"]),
                     start=1):
                 flags = row["flags"][direction]
+                metrics = row.get("tf_metrics") or {}
+                six = metrics.get("6H") or {}
+                week = metrics.get("1W") or {}
                 values.append({
                     "date": date,
+                    "candle_6h": six.get("candle_time") or False,
+                    "adx_6h": six.get("adx") or 0.0,
+                    "hist_6h": six.get("hist") or 0.0,
+                    "adx_1w": week.get("adx") or 0.0,
+                    "hist_1w": week.get("hist") or 0.0,
                     "symbol_id": self.env["v_binance.symbol"]._ensure_symbols(
                         [row["symbol"]])[row["symbol"]].id,
                     "direction": direction,
@@ -137,7 +158,7 @@ class VBinanceStrong(models.Model):
     @api.model
     def action_probe(self):
         """Penanda versi kode: dipakai untuk memastikan modul baru sudah termuat."""
-        return "strong-v9-settings"
+        return "strong-v10-6h"
 
     @api.model
     def action_run_snapshot(self):

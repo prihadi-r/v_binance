@@ -530,8 +530,10 @@ def strong_scan(client: BinanceClient, lookback: int = 5,
                 continue
             metrics = evaluate_at(candle_series(closed), cfg, -1)
             if metrics:
-                metrics["date"] = datetime.fromtimestamp(
-                    closed[-1]["open_time"] / 1000, timezone.utc).date()
+                opened = datetime.fromtimestamp(
+                    closed[-1]["open_time"] / 1000, timezone.utc)
+                metrics["date"] = opened.date()
+                metrics["candle_time"] = opened.replace(tzinfo=None)
                 flags[code] = metrics
         if len(flags) != len(STRONG_TIMEFRAMES):
             return None
@@ -572,7 +574,11 @@ def strong_scan(client: BinanceClient, lookback: int = 5,
         row.update({"adx": base["adx"], "plus_di": base["plus_di"],
                     "minus_di": base["minus_di"], "macd": base["macd"],
                     "hist": base["hist"], "turnover": item[1],
-                    "date": base.get("date")})
+                    "date": base.get("date"),
+                    "tf_metrics": {code: {"adx": m["adx"], "hist": m["hist"],
+                                          "date": m.get("date"),
+                                          "candle_time": m.get("candle_time")}
+                                   for code, m in flags.items()}})
         return row
 
     results = []
