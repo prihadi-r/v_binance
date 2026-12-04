@@ -30,6 +30,9 @@ class VBinanceTrend(models.Model):
     close_last = fields.Float(string="Harga Terakhir", digits=(16, 8))
     bars = fields.Integer(string="Candle Harian")
     vol_24h_m = fields.Float(string="Turnover 24 Jam (juta)", digits=(16, 2))
+    is_perpetual = fields.Boolean(
+        string="Perpetual", default=False, index=True,
+        help="Simbol punya kontrak perpetual Binance (dipakai untuk daftar turun).")
     is_latest = fields.Boolean(string="Snapshot Terakhir", index=True, default=False)
     name = fields.Char(compute="_compute_name", store=True)
     label = fields.Char(string="Label Grafik", compute="_compute_label", store=True,
@@ -77,11 +80,13 @@ class VBinanceTrend(models.Model):
 
         client = self.env["v_binance.run"]._client()
         excluded = self._stock_bases()
+        perps = scanner.perpetual_symbols(self.env)
         outcome = scanner.trend_snapshot(
             client, end_date,
             min_turnover=min_turnover or cfg["min_turnover"],
             top_n=top_n or cfg["top_n"],
-            excluded_bases=excluded)
+            excluded_bases=excluded,
+            perpetual_symbols=perps)
 
         self.search([("date", "=", end_date)]).unlink()
         evaluated = outcome.get("all") or outcome["rows"]
@@ -103,6 +108,7 @@ class VBinanceTrend(models.Model):
             "close_last": row["close_last"],
             "bars": row["bars"],
             "vol_24h_m": row["vol_24h_m"],
+            "is_perpetual": bool(row.get("is_perpetual")),
             "is_latest": True,
         } for row in outcome["rows"]]
         if values:

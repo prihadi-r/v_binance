@@ -58,11 +58,14 @@ def dashboard_layout(env):
          "[('is_latest', '=', True), ('side', '=', 'gainer'), ('rank', '<=', %d)]" % top, None),
         (1, "action_v_binance_dash_losers", "graph",
          "Tren 7 Hari Turun (%%)%s · Top %d" % (suffix, top),
-         "[('is_latest', '=', True), ('side', '=', 'loser'), ('rank', '<=', %d)]" % top, None),
+         "[('is_latest', '=', True), ('side', '=', 'loser'), "
+         "('is_perpetual', '=', True), ('rank', '<=', %d)]" % top, None),
         (0, "action_v_binance_dash_gainers_list", "list",
          "Peringkat 50 Naik (lengkap)%s" % suffix, _TREND_GAINERS, None),
         (1, "action_v_binance_dash_losers_list", "list",
-         "Peringkat 50 Turun (lengkap)%s" % suffix, _TREND_LOSERS, None),
+         "Peringkat 50 Turun (lengkap) · Perpetual%s" % suffix,
+         "[('is_latest', '=', True), ('side', '=', 'loser'), "
+         "('is_perpetual', '=', True)]", None),
         (0, "action_v_binance_dash_macd", "graph", "MACD % Top 5 (1D)", _TOP5_DAILY, None),
         (1, "action_v_binance_dash_runs", "list", "Scan Terakhir", None, None),
     ]

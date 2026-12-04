@@ -410,7 +410,9 @@ TREND_MIN_BARS = 30       # riwayat minimum agar koin layak diperingkat
 
 def trend_snapshot(client: BinanceClient, end_date, min_turnover: float = 1_000_000.0,
                    top_n: int = 50, max_workers: int = 8,
-                   excluded_bases: Iterable[str] = ()) -> dict:
+                   excluded_bases: Iterable[str] = (),
+                   perpetual_symbols: set | None = None,
+                   losers_perpetual_only: bool = True) -> dict:
     """Peringkat perubahan harga ``TREND_PERIOD`` hari, berakhir di ``end_date``.
 
     Kandidat: pair USDT yang tidak masuk daftar hitam, turnover 24 jam >=
@@ -454,6 +456,8 @@ def trend_snapshot(client: BinanceClient, end_date, min_turnover: float = 1_000_
             return None
         return {
             "symbol": item["symbol"],
+            "is_perpetual": bool(perpetual_symbols
+                                 and item["symbol"] in perpetual_symbols),
             "change_pct": (last / first - 1.0) * 100.0,
             "close_first": first,
             "close_last": last,
@@ -469,7 +473,10 @@ def trend_snapshot(client: BinanceClient, end_date, min_turnover: float = 1_000_
 
     rows.sort(key=lambda r: r["change_pct"], reverse=True)
     gainers = rows[:top_n]
-    losers = sorted(rows, key=lambda r: r["change_pct"])[:top_n]
+    pool = rows
+    if losers_perpetual_only and perpetual_symbols:
+        pool = [r for r in rows if r["is_perpetual"]]
+    losers = sorted(pool, key=lambda r: r["change_pct"])[:top_n]
 
     for position, row in enumerate(gainers, start=1):
         row.update({"side": "gainer", "rank": position})
@@ -666,3 +673,12 @@ def futures_client(env, timeout: int | None = None) -> FuturesClient:
         except (TypeError, ValueError):
             timeout = 20
     return FuturesClient(base_url=base_url or DEFAULT_FUTURES_URL, timeout=timeout)
+
+
+def perpetual_symbols(env) -> set:
+    """Set simbol perpetual USDT; kosong bila futures tidak dapat diakses."""
+    try:
+        client = futures_client(env)
+        return client.perpetual_symbols()
+    except BinanceError:
+        return set()

@@ -50,11 +50,11 @@
     </record>
 
     <record id="action_v_binance_dash_losers_list" model="ir.actions.act_window">
-        <field name="name">Peringkat Turun</field>
+        <field name="name">Peringkat Turun (Perpetual)</field>
         <field name="res_model">v_binance.trend</field>
         <field name="view_mode">list,graph</field>
         <field name="view_id" ref="view_v_binance_trend_list"/>
-        <field name="domain">[('is_latest', '=', True), ('side', '=', 'loser')]</field>
+        <field name="domain">[('is_latest', '=', True), ('side', '=', 'loser'), ('is_perpetual', '=', True)]</field>
     </record>
 
     <record id="action_v_binance_dash_trend_list" model="ir.actions.act_window">
