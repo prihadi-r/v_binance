@@ -15,7 +15,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Dict, Iterable, List, Optional
 
 from . import indicators
-from .binance_client import BinanceClient, BinanceError, parse_kline
+from .binance_client import DEFAULT_FUTURES_URL, BinanceClient, BinanceError, FuturesClient, parse_kline
 
 _logger = logging.getLogger(__name__)
 
@@ -487,7 +487,8 @@ STRONG_INTERVALS = {"6H": "6h", "1D": "1d", "1W": "1w"}
 
 def strong_scan(client: BinanceClient, lookback: int = 5,
                 min_turnover: float = 5_000_000.0, universe: int = 120,
-                excluded_bases: Iterable[str] = (), max_workers: int = 8) -> List[dict]:
+                excluded_bases: Iterable[str] = (), max_workers: int = 8,
+                futures_client: "BinanceClient | None" = None) -> List[dict]:
     """Kandidat sinyal kuat: arah DI harus sama di 6H, 1D, dan 1W.
 
     Untuk setiap TF dihitung apakah keempat kriteria terpenuhi:
@@ -497,9 +498,9 @@ def strong_scan(client: BinanceClient, lookback: int = 5,
     from concurrent.futures import ThreadPoolExecutor
 
     now_ms = client.server_time_ms()
-    tickers = client.tickers_24h()
-    candidates = []
-    for ticker in tickers:
+    # (symbol, volume, is_perpetual, client) - perpetual diutamakan bila ada
+    pool = {}
+    for ticker in client.tickers_24h():
         symbol = ticker.get("symbol", "")
         if not is_tradable(symbol):
             continue
@@ -510,19 +511,35 @@ def strong_scan(client: BinanceClient, lookback: int = 5,
         except (TypeError, ValueError):
             continue
         if volume >= min_turnover:
-            candidates.append((symbol, volume))
-    candidates.sort(key=lambda item: -item[1])
-    candidates = candidates[:universe]
+            pool[symbol] = (symbol, volume, False, client)
+    if futures_client is not None:
+        try:
+            perps = futures_client.perpetual_symbols()
+            for ticker in futures_client.tickers_24h():
+                symbol = ticker.get("symbol", "")
+                if symbol not in perps or not is_tradable(symbol):
+                    continue
+                if symbol[:-len(QUOTE_ASSET)] in excluded_bases:
+                    continue
+                try:
+                    volume = float(ticker.get("quoteVolume") or 0.0)
+                except (TypeError, ValueError):
+                    continue
+                if volume >= min_turnover:
+                    pool[symbol] = (symbol, volume, True, futures_client)
+        except BinanceError as exc:  # futures opsional
+            print("futures tidak tersedia:", exc)
+    candidates = sorted(pool.values(), key=lambda item: -item[1])[:universe]
 
     cfg = {"macd_pct_max": 1e9, "adx_band": False, "adx_min": 0.0,
            "adx_max": 100.0, "slope_bars": 1, "cross_lookback": lookback}
 
     def work(item):
-        symbol = item[0]
+        symbol, _volume, is_perp, source = item
         flags = {}
         for code in STRONG_TIMEFRAMES:
             try:
-                raw = client.klines(symbol, STRONG_INTERVALS[code], 300)
+                raw = source.klines(symbol, STRONG_INTERVALS[code], 300)
             except BinanceError:
                 continue
             closed = [parse_kline(r) for r in raw if int(r[6]) < now_ms]
@@ -550,7 +567,8 @@ def strong_scan(client: BinanceClient, lookback: int = 5,
                     metrics["plus_di"] < metrics["minus_di"],
                     metrics["hist"] < 0]
 
-        row = {"symbol": symbol, "flags": {}, "tf": {}}
+        row = {"symbol": symbol, "flags": {}, "tf": {},
+               "is_perpetual": is_perp}
         for direction in ("up", "down"):
             scores = {code: conditions(m, direction) for code, m in flags.items()}
             row["tf"][direction] = {
@@ -604,6 +622,9 @@ def rank_strong(rows: List[dict], direction: str, top: int = 5,
                      (tanpa syarat tembusan dan tanpa histogram).
     """
     picked = [row for row in rows if row["di_aligned"][direction]]
+    if direction == "down":
+        # downtrend hanya untuk aset yang punya pasar perpetual
+        picked = [row for row in picked if row.get("is_perpetual")]
 
     if mode == "strict":
         picked = [row for row in picked
@@ -633,3 +654,15 @@ def rank_strong(rows: List[dict], direction: str, top: int = 5,
                                  row["flags"][direction]["score"],
                                  row["adx"] or 0.0), reverse=True)
     return picked[:top]
+
+
+def futures_client(env, timeout: int | None = None) -> FuturesClient:
+    """Klien futures dari parameter (opsional; error ditangani pemanggil)."""
+    params = env["ir.config_parameter"].sudo()
+    base_url = params.get_param("v_binance.futures_base_url", DEFAULT_FUTURES_URL)
+    if timeout is None:
+        try:
+            timeout = int(params.get_param("v_binance.timeout", 20) or 20)
+        except (TypeError, ValueError):
+            timeout = 20
+    return FuturesClient(base_url=base_url or DEFAULT_FUTURES_URL, timeout=timeout)

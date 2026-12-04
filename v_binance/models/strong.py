@@ -54,6 +54,8 @@ class VBinanceStrong(models.Model):
     hist_6h = fields.Float(string="Histogram 6H", digits=(16, 8), aggregator="avg")
     adx_1w = fields.Float(string="ADX 1W", digits=(8, 4), aggregator="avg")
     hist_1w = fields.Float(string="Histogram 1W", digits=(16, 8), aggregator="avg")
+    is_perpetual = fields.Boolean(string="Perpetual", default=False, index=True,
+                                  help="Diperdagangkan sebagai kontrak perpetual Binance.")
     is_latest = fields.Boolean(string="Snapshot Terakhir", default=False, index=True)
     name = fields.Char(compute="_compute_name", store=True)
 
@@ -67,13 +69,15 @@ class VBinanceStrong(models.Model):
              "Satu simbol hanya boleh muncul sekali per tanggal dan arah."),
         ]
 
-    @api.depends("symbol_id", "direction", "adx")
+    @api.depends("symbol_id", "direction", "adx_6h", "adx", "is_perpetual")
     def _compute_name(self):
         for row in self:
-            row.name = "%s %s (ADX %.2f)" % (
+            adx = row.adx_6h or row.adx or 0.0
+            row.name = "%s%s %s (ADX6H %.2f)" % (
                 row.symbol_id.name or "",
+                " PERP" if row.is_perpetual else "",
                 "UP" if row.direction == "up" else "DOWN",
-                row.adx or 0.0)
+                adx)
 
     # ------------------------------------------------------------- snapshot
     @api.model
@@ -98,10 +102,11 @@ class VBinanceStrong(models.Model):
         client = self.env["v_binance.run"]._client()
         try:
             stock_bases = self.env["v_binance.trend"]._stock_bases()
+            futures = scanner.futures_client(self.env)
             rows = scanner.strong_scan(
                 client, lookback=cfg["lookback"],
                 min_turnover=cfg["min_turnover"], universe=cfg["universe"],
-                excluded_bases=stock_bases)
+                excluded_bases=stock_bases, futures_client=futures)
         except Exception:  # noqa: BLE001 - cron tidak boleh mati
             _logger.exception("v_binance strong: gagal memindai")
             # jangan biarkan hasil lama tampil seolah masih berlaku
@@ -148,6 +153,7 @@ class VBinanceStrong(models.Model):
                     "adx": row["adx"], "plus_di": row["plus_di"],
                     "minus_di": row["minus_di"], "macd": row["macd"],
                     "hist": row["hist"], "is_latest": True,
+                    "is_perpetual": bool(row.get("is_perpetual")),
                 })
         if values:
             self.create(values)
@@ -158,7 +164,7 @@ class VBinanceStrong(models.Model):
     @api.model
     def action_probe(self):
         """Penanda versi kode: dipakai untuk memastikan modul baru sudah termuat."""
-        return "strong-v10-6h"
+        return "strong-v11-perp"
 
     @api.model
     def action_run_snapshot(self):

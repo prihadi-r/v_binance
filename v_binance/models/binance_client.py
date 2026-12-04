@@ -14,6 +14,7 @@ from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
 DEFAULT_BASE_URL = "https://data-api.binance.vision"
+DEFAULT_FUTURES_URL = "https://fapi.binance.com"
 
 # kolom /api/v3/klines
 KLINE_FIELDS = (
@@ -112,3 +113,49 @@ def parse_kline(raw) -> dict:
         "close_time": int(raw[6]),
         "quote_volume": float(raw[7]) if raw[7] is not None else 0.0,
     }
+
+
+class FuturesClient(BinanceClient):
+    """Klien USDⓈ-M futures (perpetual), endpoint ``/fapi/v1``.
+
+    Format kline sama dengan spot untuk 7 kolom pertama, sehingga
+    :func:`parse_kline` bisa dipakai apa adanya.
+    """
+
+    def __init__(self, base_url: str = DEFAULT_FUTURES_URL, timeout: int = 20,
+                 retries: int = 3):
+        super().__init__(base_url=base_url, timeout=timeout, retries=retries)
+
+    def server_time_ms(self) -> int:
+        payload = self._get("/fapi/v1/time")
+        try:
+            return int(payload["serverTime"])
+        except (KeyError, TypeError, ValueError) as exc:
+            raise BinanceError("/fapi/v1/time: serverTime tidak ada") from exc
+
+    def tickers_24h(self) -> list:
+        payload = self._get("/fapi/v1/ticker/24hr")
+        if not isinstance(payload, list):
+            raise BinanceError("/fapi/v1/ticker/24hr: payload tidak valid")
+        return payload
+
+    def klines(self, symbol: str, interval: str, limit: int = 1000) -> list:
+        payload = self._get("/fapi/v1/klines",
+                            {"symbol": symbol, "interval": interval,
+                             "limit": limit})
+        if not isinstance(payload, list):
+            raise BinanceError(f"futures klines({symbol}): payload tidak valid")
+        return payload
+
+    def perpetual_symbols(self) -> set:
+        """Simbol kontrak PERPETUAL yang sedang TRADING."""
+        payload = self._get("/fapi/v1/exchangeInfo")
+        symbols = payload.get("symbols") if isinstance(payload, dict) else None
+        if not symbols:
+            raise BinanceError("/fapi/v1/exchangeInfo: payload tidak valid")
+        return {
+            item["symbol"] for item in symbols
+            if item.get("contractType") == "PERPETUAL"
+            and item.get("status") == "TRADING"
+            and item.get("quoteAsset") == "USDT"
+        }
