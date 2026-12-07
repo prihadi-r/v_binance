@@ -116,6 +116,11 @@ class VBinanceStrong(models.Model):
         return len(stale)
 
     @api.model
+    def action_expire_stale(self):
+        """Entry point publik (RPC/tombol): cabut sinyal yang sudah usang."""
+        return {"expired": self._expire_stale()}
+
+    @api.model
     def _cron_expire(self):
         """Entry point cron: cabut sinyal yang lebih tua dari batas."""
         self._expire_stale()
@@ -190,7 +195,7 @@ class VBinanceStrong(models.Model):
     @api.model
     def action_probe(self):
         """Penanda versi kode: dipakai untuk memastikan modul baru sudah termuat."""
-        return "strong-v13-expire"
+        return "strong-v14-expire"
 
     @api.model
     def action_run_snapshot(self):
