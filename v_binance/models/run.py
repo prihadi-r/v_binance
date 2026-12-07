@@ -275,6 +275,13 @@ class VBinanceRun(models.Model):
     @api.model
     def _cron_dispatch(self):
         """Dipanggil ir.cron tiap menit: jalankan scan untuk TF yang candle-nya tutup."""
+        # buang sinyal yang sudah usang sebelum memindai
+        try:
+            with self.env.cr.savepoint():
+                self.env["v_binance.strong"]._expire_stale()
+        except Exception:  # noqa: BLE001
+            _logger.exception("v_binance: gagal menandai sinyal usang")
+
         timeframes = self.env["v_binance.timeframe"].search([("active", "=", True)])
         for timeframe in timeframes:
             try:

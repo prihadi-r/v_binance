@@ -94,11 +94,37 @@ class VBinanceStrong(models.Model):
             "min_turnover": float(params.get_param(
                 "v_binance.strong_min_turnover", 1_000_000) or 1_000_000),
             "universe": int(params.get_param("v_binance.strong_universe", 200) or 200),
+            # sinyal lebih tua dari ini dianggap usang dan tidak ditampilkan
+            "max_age_hours": int(params.get_param("v_binance.strong_max_age_hours", 12) or 12),
         }
+
+    @api.model
+    def _expire_stale(self, hours=None):
+        """Cabut is_latest pada sinyal yang candle 6H-nya sudah terlalu tua.
+
+        Dashboard hanya menampilkan ``is_latest = True``, sehingga baris yang
+        tertinggal (mis. cron berhenti) tidak lagi tampil sebagai sinyal aktif.
+        """
+        if hours is None:
+            hours = self._config()["max_age_hours"]
+        limit = fields.Datetime.now() - timedelta(hours=hours)
+        stale = self.search([("is_latest", "=", True), ("candle_6h", "<", limit)])
+        if stale:
+            stale.write({"is_latest": False})
+            _logger.info("v_binance strong: %d sinyal kedaluwarsa (>%d jam)",
+                         len(stale), hours)
+        return len(stale)
+
+    @api.model
+    def _cron_expire(self):
+        """Entry point cron: cabut sinyal yang lebih tua dari batas."""
+        self._expire_stale()
+        return True
 
     @api.model
     def _run_snapshot(self):
         cfg = self._config()
+        self._expire_stale(cfg["max_age_hours"])
         client = self.env["v_binance.run"]._client()
         try:
             stock_bases = self.env["v_binance.trend"]._stock_bases()
@@ -164,7 +190,7 @@ class VBinanceStrong(models.Model):
     @api.model
     def action_probe(self):
         """Penanda versi kode: dipakai untuk memastikan modul baru sudah termuat."""
-        return "strong-v12-perp-trend"
+        return "strong-v13-expire"
 
     @api.model
     def action_run_snapshot(self):
