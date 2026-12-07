@@ -11,6 +11,7 @@
                 <field name="name" string="Simbol"/>
                 <field name="candle_6h"/>
                 <field name="is_perpetual" widget="boolean_toggle" string="Perp"/>
+                <field name="dir3"/>
                 <field name="match_count" string="TF"/>
                 <field name="adx_6h"/>
                 <field name="hist_6h"/>

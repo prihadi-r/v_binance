@@ -50,6 +50,10 @@ class VBinanceStrong(models.Model):
     candle_6h = fields.Datetime(
         string="Candle 6H", index=True,
         help="Waktu buka candle 6H yang menjadi dasar snapshot ini.")
+    dir3 = fields.Char(
+        string="3 Candle Harian",
+        help="Arah tiga candle harian terakhir (G=hijau, R=merah). Sinyal hanya "
+             "tampil bila ketiganya searah dengan arah sinyal.")
     adx_6h = fields.Float(string="ADX 6H", digits=(8, 4), aggregator="avg")
     hist_6h = fields.Float(string="Histogram 6H", digits=(16, 8), aggregator="avg")
     adx_1w = fields.Float(string="ADX 1W", digits=(8, 4), aggregator="avg")
@@ -184,6 +188,7 @@ class VBinanceStrong(models.Model):
                     "adx": row["adx"], "plus_di": row["plus_di"],
                     "minus_di": row["minus_di"], "macd": row["macd"],
                     "hist": row["hist"], "is_latest": True,
+                    "dir3": row.get("dir3"),
                     "is_perpetual": bool(row.get("is_perpetual")),
                 })
         if values:
@@ -195,7 +200,7 @@ class VBinanceStrong(models.Model):
     @api.model
     def action_probe(self):
         """Penanda versi kode: dipakai untuk memastikan modul baru sudah termuat."""
-        return "strong-v14-expire"
+        return "strong-v15-dir3"
 
     @api.model
     def action_run_snapshot(self):

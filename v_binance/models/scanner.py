@@ -544,6 +544,7 @@ def strong_scan(client: BinanceClient, lookback: int = 5,
     def work(item):
         symbol, _volume, is_perp, source = item
         flags = {}
+        daily = []
         for code in STRONG_TIMEFRAMES:
             try:
                 raw = source.klines(symbol, STRONG_INTERVALS[code], 300)
@@ -552,6 +553,8 @@ def strong_scan(client: BinanceClient, lookback: int = 5,
             closed = [parse_kline(r) for r in raw if int(r[6]) < now_ms]
             if len(closed) < 120:
                 continue
+            if code == "1D":
+                daily = closed[-3:]
             metrics = evaluate_at(candle_series(closed), cfg, -1)
             if metrics:
                 opened = datetime.fromtimestamp(
@@ -574,8 +577,13 @@ def strong_scan(client: BinanceClient, lookback: int = 5,
                     metrics["plus_di"] < metrics["minus_di"],
                     metrics["hist"] < 0]
 
+        # 3 candle harian terakhir harus searah (hijau semua / merah semua)
+        dir3 = ["G" if c["close"] >= c["open"] else "R" for c in daily]
         row = {"symbol": symbol, "flags": {}, "tf": {},
-               "is_perpetual": is_perp}
+               "is_perpetual": is_perp,
+               "dir3": ",".join(dir3),
+               "dir3_up": len(daily) == 3 and all(x == "G" for x in dir3),
+               "dir3_down": len(daily) == 3 and all(x == "R" for x in dir3)}
         for direction in ("up", "down"):
             scores = {code: conditions(m, direction) for code, m in flags.items()}
             row["tf"][direction] = {
@@ -629,6 +637,8 @@ def rank_strong(rows: List[dict], direction: str, top: int = 5,
                      (tanpa syarat tembusan dan tanpa histogram).
     """
     picked = [row for row in rows if row["di_aligned"][direction]]
+    picked = [row for row in picked
+              if row.get("dir3_up" if direction == "up" else "dir3_down")]
     if direction == "down":
         # downtrend hanya untuk aset yang punya pasar perpetual
         picked = [row for row in picked if row.get("is_perpetual")]
