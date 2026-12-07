@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_v_binance_fast_list" model="ir.ui.view">
+        <field name="name">v_binance.fast.list</field>
+        <field name="model">v_binance.fast</field>
+        <field name="arch" type="xml">
+            <list string="Sinyal 15M"
+                  decoration-success="direction == 'up'"
+                  decoration-danger="direction == 'down'">
+                <field name="rank"/>
+                <field name="name" string="Simbol"/>
+                <field name="candle_time"/>
+                <field name="is_perpetual" widget="boolean_toggle" string="Perp"/>
+                <field name="adx"/>
+                <field name="hist"/>
+                <field name="plus_di" optional="hide"/>
+                <field name="minus_di" optional="hide"/>
+                <field name="macd" optional="hide"/>
+                <field name="symbol_id" optional="hide"/>
+                <field name="direction" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_v_binance_fast_search" model="ir.ui.view">
+        <field name="name">v_binance.fast.search</field>
+        <field name="model">v_binance.fast</field>
+        <field name="arch" type="xml">
+            <search string="Sinyal 15M">
+                <field name="symbol_id"/>
+                <filter name="filter_latest" string="Snapshot Terakhir"
+                        domain="[('is_latest', '=', True)]"/>
+                <filter name="filter_bull" string="Bullish" domain="[('direction', '=', 'up')]"/>
+                <filter name="filter_bear" string="Bearish" domain="[('direction', '=', 'down')]"/>
+                <group expand="0" string="Grup">
+                    <filter name="group_direction" string="Arah" context="{'group_by': 'direction'}"/>
+                    <filter name="group_candle" string="Candle" context="{'group_by': 'candle_time'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_v_binance_fast_bull" model="ir.actions.act_window">
+        <field name="name">5 Bullish 15M</field>
+        <field name="res_model">v_binance.fast</field>
+        <field name="view_mode">list</field>
+        <field name="view_id" ref="view_v_binance_fast_list"/>
+        <field name="search_view_id" ref="view_v_binance_fast_search"/>
+        <field name="domain">[('is_latest', '=', True), ('direction', '=', 'up')]</field>
+    </record>
+
+    <record id="action_v_binance_fast_bear" model="ir.actions.act_window">
+        <field name="name">5 Bearish 15M</field>
+        <field name="res_model">v_binance.fast</field>
+        <field name="view_mode">list</field>
+        <field name="view_id" ref="view_v_binance_fast_list"/>
+        <field name="search_view_id" ref="view_v_binance_fast_search"/>
+        <field name="domain">[('is_latest', '=', True), ('direction', '=', 'down')]</field>
+    </record>
+
+    <record id="action_v_binance_fast_all" model="ir.actions.act_window">
+        <field name="name">Semua Sinyal 15M</field>
+        <field name="res_model">v_binance.fast</field>
+        <field name="view_mode">list,pivot</field>
+        <field name="view_id" ref="view_v_binance_fast_list"/>
+        <field name="search_view_id" ref="view_v_binance_fast_search"/>
+        <field name="domain">[('is_latest', '=', True)]</field>
+    </record>
+
+    <record id="view_v_binance_fast_board_form" model="ir.ui.view">
+        <field name="name">v_binance.fast.dashboard</field>
+        <field name="model">board.board</field>
+        <field name="arch" type="xml">
+            <form string="Sinyal 15M">
+                <board style="1-1">
+                    <column/>
+                    <column/>
+                </board>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_v_binance_fast_dashboard" model="ir.actions.act_window">
+        <field name="name">Dashboard 15M</field>
+        <field name="res_model">board.board</field>
+        <field name="view_mode">form</field>
+        <field name="view_id" ref="view_v_binance_fast_board_form"/>
+    </record>
+
+    <function model="v_binance.dashboard" name="rebuild_fast"/>
+</odoo>

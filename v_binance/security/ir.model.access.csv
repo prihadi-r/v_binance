@@ -12,3 +12,5 @@ access_v_binance_trend_user,v_binance.trend.user,model_v_binance_trend,group_v_b
 access_v_binance_trend_manager,v_binance.trend.manager,model_v_binance_trend,group_v_binance_manager,1,1,1,1
 access_v_binance_strong_user,v_binance.strong.user,model_v_binance_strong,group_v_binance_user,1,0,0,0
 access_v_binance_strong_manager,v_binance.strong.manager,model_v_binance_strong,group_v_binance_manager,1,1,1,1
+access_v_binance_fast_user,v_binance.fast.user,model_v_binance_fast,group_v_binance_user,1,0,0,0
+access_v_binance_fast_manager,v_binance.fast.manager,model_v_binance_fast,group_v_binance_manager,1,1,1,1

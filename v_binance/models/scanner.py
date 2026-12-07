@@ -692,3 +692,95 @@ def perpetual_symbols(env) -> set:
         return client.perpetual_symbols()
     except BinanceError:
         return set()
+
+
+# ------------------------------------------------- sinyal cepat (satu TF, 15M)
+def fast_scan(client: BinanceClient, interval: str = "15m", lookback: int = 5,
+              min_turnover: float = 1_000_000.0, universe: int = 200,
+              min_bars: int = 200, excluded_bases: Iterable[str] = (),
+              max_workers: int = 10,
+              futures_client: "BinanceClient | None" = None) -> List[dict]:
+    """Sinyal bullish/bearish pada candle terakhir satu timeframe (default 15M).
+
+    Syarat (sama dengan sinyal kuat, tanpa konfluensi multi-TF):
+      * ADX menembus 20 dari bawah ATAU >= 20 pada 3 bar terakhir
+      * arah DI sesuai arah sinyal
+      * histogram MACD searah (MACD di atas/bawah signal)
+    """
+    from concurrent.futures import ThreadPoolExecutor
+
+    now_ms = client.server_time_ms()
+    pool = {}
+    for ticker in client.tickers_24h():
+        symbol = ticker.get("symbol", "")
+        if not is_tradable(symbol) or symbol[:-len(QUOTE_ASSET)] in excluded_bases:
+            continue
+        try:
+            volume = float(ticker.get("quoteVolume") or 0.0)
+        except (TypeError, ValueError):
+            continue
+        if volume >= min_turnover:
+            pool[symbol] = (symbol, volume, False, client)
+    if futures_client is not None:
+        try:
+            perps = futures_client.perpetual_symbols()
+            for ticker in futures_client.tickers_24h():
+                symbol = ticker.get("symbol", "")
+                if symbol not in perps or not is_tradable(symbol):
+                    continue
+                if symbol[:-len(QUOTE_ASSET)] in excluded_bases:
+                    continue
+                try:
+                    volume = float(ticker.get("quoteVolume") or 0.0)
+                except (TypeError, ValueError):
+                    continue
+                if volume >= min_turnover:
+                    pool[symbol] = (symbol, volume, True, futures_client)
+        except BinanceError:
+            pass
+    candidates = sorted(pool.values(), key=lambda item: -item[1])[:universe]
+
+    cfg = {"macd_pct_max": 1e9, "adx_band": False, "adx_min": 0.0,
+           "adx_max": 100.0, "slope_bars": 1, "cross_lookback": lookback}
+
+    def work(item):
+        symbol, volume, is_perp, source = item
+        try:
+            raw = source.klines(symbol, interval, 300)
+        except BinanceError:
+            return None
+        closed = [parse_kline(r) for r in raw if int(r[6]) < now_ms]
+        if len(closed) < min_bars:
+            return None
+        metrics = evaluate_at(candle_series(closed), cfg, -1)
+        if not metrics:
+            return None
+        opened = datetime.fromtimestamp(closed[-1]["open_time"] / 1000, timezone.utc)
+        return {
+            "symbol": symbol, "is_perpetual": is_perp, "volume": volume,
+            "candle_time": opened.replace(tzinfo=None),
+            "adx": metrics["adx"], "plus_di": metrics["plus_di"],
+            "minus_di": metrics["minus_di"], "macd": metrics["macd"],
+            "macd_signal": metrics["macd_signal"], "hist": metrics["hist"],
+            "adx_ok": bool(metrics["adx_above3"] or metrics["adx_cross_up_bars"] >= 0),
+        }
+
+    rows = []
+    with ThreadPoolExecutor(max_workers=max_workers) as pool_exec:
+        for row in pool_exec.map(work, candidates):
+            if row:
+                rows.append(row)
+    return rows
+
+
+def pick_fast(rows: List[dict], direction: str, top: int = 5) -> List[dict]:
+    """Ambil ``top`` sinyal satu arah dari hasil :func:`fast_scan`."""
+    picked = [r for r in rows if r["adx_ok"]]
+    if direction == "up":
+        picked = [r for r in picked if r["plus_di"] > r["minus_di"] and r["hist"] > 0]
+    else:
+        picked = [r for r in picked
+                  if r["plus_di"] < r["minus_di"] and r["hist"] < 0
+                  and r["is_perpetual"]]
+    picked.sort(key=lambda r: r["adx"] or 0.0, reverse=True)
+    return picked[:top]

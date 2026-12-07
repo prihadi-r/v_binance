@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     "name": "Binance Multi-Timeframe Scanner",
-    "version": "18.2.8.0.0",
+    "version": "18.2.9.0.0",
     "summary": "Pemindai MACD + DMI/ADX Binance untuk 6H, 1D, 1W dan 1M, "
                "lengkap dengan grafik dan dashboard",
     "description": """
@@ -38,6 +38,7 @@ Fitur
         "views/v_binance_run_views.xml",
         "views/v_binance_line_views.xml",
         "views/v_binance_trend_views.xml",
+        "views/v_binance_fast_views.xml",
         "views/v_binance_strong_views.xml",
         "views/v_binance_dashboard_views.xml",
         "views/v_binance_menus.xml",

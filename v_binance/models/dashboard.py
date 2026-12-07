@@ -79,6 +79,14 @@ STRONG_LAYOUT = [
 ]
 
 
+FAST_LAYOUT = [
+    (0, "action_v_binance_fast_bull", "list", "5 Bullish 15M",
+     "[('is_latest', '=', True), ('direction', '=', 'up')]"),
+    (1, "action_v_binance_fast_bear", "list", "5 Bearish 15M",
+     "[('is_latest', '=', True), ('direction', '=', 'down')]"),
+]
+
+
 class VBinanceDashboard(models.AbstractModel):
     _name = "v_binance.dashboard"
     _description = "Binance Dashboard Builder"
@@ -99,6 +107,34 @@ class VBinanceDashboard(models.AbstractModel):
             if not user.has_group("v_binance.group_v_binance_user"):
                 continue
             custom.create({"user_id": user.id, "ref_id": view.id, "arch": arch})
+
+    @api.model
+    def rebuild_fast(self):
+        """Susun dashboard 'Sinyal 15M' (5 bullish + 5 bearish)."""
+        try:
+            view = self.env.ref("v_binance.view_v_binance_fast_board_form")
+        except ValueError:  # pragma: no cover
+            return False
+        columns = {0: [], 1: []}
+        found = 0
+        for column, xmlid, view_mode, label, domain in FAST_LAYOUT:
+            try:
+                action = self.env.ref("v_binance.%s" % xmlid)
+            except ValueError:
+                continue
+            columns[column % 2].append(
+                '<action name="%d" string="%s" view_mode="%s" domain="%s" context="{}"/>'
+                % (action.id, label, view_mode, escape(domain)))
+            found += 1
+        if not found:
+            return False
+        arch = ('<form string="Sinyal 15M"><board style="1-1">'
+                "<column>%s</column><column>%s</column></board></form>"
+                % ("".join(columns[0]), "".join(columns[1])))
+        view.write({"arch": arch})
+        self._reset_custom_views(view, arch)
+        _logger.info("v_binance: dashboard 15M diisi %d aksi", found)
+        return True
 
     @api.model
     def rebuild_strong(self):

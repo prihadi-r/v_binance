@@ -1,0 +1,120 @@
+# -*- coding: utf-8 -*-
+"""Dashboard sinyal cepat 15M: bullish dan bearish dari candle terakhir."""
+import logging
+from datetime import timedelta
+
+from odoo import api, fields, models
+
+from . import scanner
+
+_logger = logging.getLogger(__name__)
+
+
+class VBinanceFast(models.Model):
+    _name = "v_binance.fast"
+    _description = "Sinyal 15 Menit"
+    _order = "candle_time desc, direction, rank"
+
+    candle_time = fields.Datetime(string="Candle 15M", required=True, index=True)
+    symbol_id = fields.Many2one("v_binance.symbol", string="Simbol",
+                                required=True, ondelete="cascade", index=True)
+    direction = fields.Selection(
+        [("up", "Bullish"), ("down", "Bearish")], string="Arah",
+        required=True, index=True)
+    rank = fields.Integer(string="Peringkat", required=True)
+    adx = fields.Float(string="ADX", digits=(8, 4), aggregator="avg")
+    plus_di = fields.Float(string="+DI", digits=(8, 4), aggregator="avg")
+    minus_di = fields.Float(string="-DI", digits=(8, 4), aggregator="avg")
+    macd = fields.Float(string="MACD", digits=(16, 8), aggregator="avg")
+    hist = fields.Float(string="Histogram", digits=(16, 8), aggregator="avg")
+    is_perpetual = fields.Boolean(string="Perpetual", default=False, index=True)
+    is_latest = fields.Boolean(string="Snapshot Terakhir", default=False, index=True)
+    name = fields.Char(compute="_compute_name", store=True)
+
+    @api.depends("symbol_id", "direction", "adx", "is_perpetual")
+    def _compute_name(self):
+        for row in self:
+            row.name = "%s%s %s (ADX %.2f)" % (
+                row.symbol_id.name or "",
+                " PERP" if row.is_perpetual else "",
+                "BULL" if row.direction == "up" else "BEAR",
+                row.adx or 0.0)
+
+    # ------------------------------------------------------------- snapshot
+    @api.model
+    def _config(self):
+        params = self.env["ir.config_parameter"].sudo()
+        return {
+            "top": int(params.get_param("v_binance.fast_top", 5) or 5),
+            "universe": int(params.get_param("v_binance.fast_universe", 200) or 200),
+            "min_turnover": float(params.get_param(
+                "v_binance.fast_min_turnover", 3_000_000) or 3_000_000),
+            "max_age_minutes": int(params.get_param(
+                "v_binance.fast_max_age_minutes", 60) or 60),
+        }
+
+    @api.model
+    def _expire_stale(self, minutes=None):
+        if minutes is None:
+            minutes = self._config()["max_age_minutes"]
+        limit = fields.Datetime.now() - timedelta(minutes=minutes)
+        stale = self.search([("is_latest", "=", True), ("candle_time", "<", limit)])
+        if stale:
+            stale.write({"is_latest": False})
+        return len(stale)
+
+    @api.model
+    def action_expire_stale(self):
+        return {"expired": self._expire_stale()}
+
+    @api.model
+    def _run_snapshot(self):
+        cfg = self._config()
+        self._expire_stale(cfg["max_age_minutes"])
+        client = self.env["v_binance.run"]._client()
+        try:
+            excluded = self.env["v_binance.trend"]._stock_bases()
+            futures = scanner.futures_client(self.env)
+            rows = scanner.fast_scan(
+                client, min_turnover=cfg["min_turnover"],
+                universe=cfg["universe"], excluded_bases=excluded,
+                futures_client=futures)
+        except Exception:  # noqa: BLE001
+            _logger.exception("v_binance fast: gagal memindai")
+            self.search([("is_latest", "=", True)]).write({"is_latest": False})
+            return 0
+
+        if not rows:
+            return 0
+        candle = max(row["candle_time"] for row in rows if row.get("candle_time"))
+        self.search([("is_latest", "=", True)]).write({"is_latest": False})
+        self.search([("candle_time", "=", candle)]).unlink()
+
+        values = []
+        for direction in ("up", "down"):
+            for position, row in enumerate(
+                    scanner.pick_fast(rows, direction, cfg["top"]), start=1):
+                values.append({
+                    "candle_time": candle,
+                    "symbol_id": self.env["v_binance.symbol"]._ensure_symbols(
+                        [row["symbol"]])[row["symbol"]].id,
+                    "direction": direction,
+                    "rank": position,
+                    "adx": row["adx"], "plus_di": row["plus_di"],
+                    "minus_di": row["minus_di"], "macd": row["macd"],
+                    "hist": row["hist"], "is_perpetual": row["is_perpetual"],
+                    "is_latest": True,
+                })
+        if values:
+            self.create(values)
+        _logger.info("v_binance fast %s: %d simbol, %d baris", candle, len(rows), len(values))
+        return len(values)
+
+    @api.model
+    def action_run_snapshot(self):
+        return {"created": self._run_snapshot()}
+
+    @api.model
+    def _cron_snapshot(self):
+        self._run_snapshot()
+        return True
