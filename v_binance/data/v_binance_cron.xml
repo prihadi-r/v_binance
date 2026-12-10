@@ -48,7 +48,7 @@
 
         <record id="ir_cron_v_binance_fast" model="ir.cron">
             <field name="ir_actions_server_id" ref="action_server_v_binance_fast"/>
-            <field name="interval_number">15</field>
+            <field name="interval_number">1</field>
             <field name="interval_type">minutes</field>
             <field name="nextcall"
                    eval="(DateTime.now() + timedelta(minutes=3)).strftime('%Y-%m-%d %H:%M:%S')"/>

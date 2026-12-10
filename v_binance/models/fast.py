@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Dashboard sinyal cepat 15M: bullish dan bearish dari candle terakhir."""
 import logging
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from odoo import api, fields, models
 
@@ -68,8 +68,25 @@ class VBinanceFast(models.Model):
         return {"expired": self._expire_stale()}
 
     @api.model
-    def _run_snapshot(self):
+    def _latest_closed_candle(self, minutes=15):
+        """Waktu buka candle terakhir yang sudah close (UTC, naive).
+
+        Dihitung dari jam server tanpa memanggil API, sehingga cron per menit
+        bisa langsung tahu kapan ada candle baru tanpa memindai ulang.
+        """
+        now = fields.Datetime.now()
+        floored = now.replace(second=0, microsecond=0)
+        floored -= timedelta(minutes=floored.minute % minutes)
+        return floored - timedelta(minutes=minutes)
+
+    @api.model
+    def _run_snapshot(self, force=False):
         cfg = self._config()
+        expected = self._latest_closed_candle()
+        if not force:
+            latest = self.search([("is_latest", "=", True)], order="candle_time desc", limit=1)
+            if latest and latest.candle_time and latest.candle_time >= expected:
+                return 0
         self._expire_stale(cfg["max_age_minutes"])
         client = self.env["v_binance.run"]._client()
         try:
@@ -128,9 +145,13 @@ class VBinanceFast(models.Model):
 
     @api.model
     def action_run_snapshot(self):
-        return {"created": self._run_snapshot()}
+        """Hitung ulang paksa (tombol/RPC), tanpa menunggu candle baru."""
+        return {"created": self._run_snapshot(force=True)}
 
     @api.model
     def _cron_snapshot(self):
-        self._run_snapshot()
+        """Dipanggil cron tiap menit: hanya memindai bila ada candle 15M baru."""
+        created = self._run_snapshot()
+        if created:
+            _logger.info("v_binance fast: %d sinyal baru dikirim", created)
         return True
