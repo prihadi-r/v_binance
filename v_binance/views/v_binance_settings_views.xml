@@ -38,6 +38,22 @@
                             <field name="v_binance_trend_min_turnover" widget="float"/>
                         </setting>
                     </block>
+                    <block title="Notifikasi Telegram" name="telegram_block">
+                        <setting id="tg_enabled" string="Aktifkan notifikasi"
+                                 help="Kirim sinyal 15M baru ke Telegram.">
+                            <field name="v_binance_telegram_enabled"/>
+                            <div class="text-muted mt8">
+                                <field name="v_binance_telegram_token" password="True" placeholder="123456:ABC..."/>
+                            </div>
+                            <div class="text-muted mt8">
+                                Chat ID <field name="v_binance_telegram_chat_id" class="oe_inline"/>
+                            </div>
+                        </setting>
+                        <setting id="tg_test" string="Uji kirim">
+                            <button name="action_test_telegram" type="object"
+                                    string="Kirim Pesan Uji" class="btn-link" icon="oi-arrow-right"/>
+                        </setting>
+                    </block>
                     <block title="Koneksi Binance" name="connection">
                         <setting id="binance_url" string="Base URL" help="Ganti bila memakai mirror/proxy.">
                             <field name="v_binance_base_url" placeholder="https://data-api.binance.vision"/>

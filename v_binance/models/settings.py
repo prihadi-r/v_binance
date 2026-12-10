@@ -29,9 +29,32 @@ class ResConfigSettings(models.TransientModel):
     v_binance_base_url = fields.Char(
         string="Binance Base URL", default="https://data-api.binance.vision",
         config_parameter="v_binance.base_url")
+    v_binance_telegram_enabled = fields.Boolean(
+        string="Kirim Sinyal 15M ke Telegram", default=False,
+        config_parameter="v_binance.telegram_enabled")
+    v_binance_telegram_token = fields.Char(
+        string="Bot Token", config_parameter="v_binance.telegram_token",
+        help="Token bot Telegram (mis. milik Hermes di server ini).")
+    v_binance_telegram_chat_id = fields.Char(
+        string="Chat ID", config_parameter="v_binance.telegram_chat_id")
+    v_binance_telegram_api = fields.Char(
+        string="Telegram API", default="https://api.telegram.org",
+        config_parameter="v_binance.telegram_api")
     v_binance_timeout = fields.Integer(
         string="Timeout HTTP (detik)", default=20,
         config_parameter="v_binance.timeout")
+
+    def action_test_telegram(self):
+        result = self.env["v_binance.telegram"].action_send_test()
+        return {
+            "type": "ir.actions.client",
+            "tag": "display_notification",
+            "params": {"title": "Telegram",
+                       "message": "Terkirim." if result.get("sent")
+                                  else "Gagal: %s" % result.get("reason"),
+                       "type": "success" if result.get("sent") else "danger",
+                       "sticky": False},
+        }
 
     def action_refresh_strong(self):
         """Hitung ulang sinyal kuat dengan pengaturan yang tersimpan."""

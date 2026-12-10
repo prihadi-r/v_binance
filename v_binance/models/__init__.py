@@ -9,6 +9,7 @@ from . import board_patch
 from . import trend
 from . import strong
 from . import fast
+from . import telegram
 from . import dashboard
 from . import backfill_wizard
 from . import settings

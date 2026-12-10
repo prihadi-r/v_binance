@@ -86,6 +86,8 @@ class VBinanceFast(models.Model):
 
         if not rows:
             return 0
+        previous = {(line.symbol_id.id, line.direction)
+                    for line in self.search([("is_latest", "=", True)])}
         candle = max(row["candle_time"] for row in rows if row.get("candle_time"))
         self.search([("is_latest", "=", True)]).write({"is_latest": False})
         self.search([("candle_time", "=", candle)]).unlink()
@@ -105,10 +107,24 @@ class VBinanceFast(models.Model):
                     "hist": row["hist"], "is_perpetual": row["is_perpetual"],
                     "is_latest": True,
                 })
-        if values:
-            self.create(values)
-        _logger.info("v_binance fast %s: %d simbol, %d baris", candle, len(rows), len(values))
-        return len(values)
+        created = self.browse(self.create(values).ids) if values else self.browse()
+        _logger.info("v_binance fast %s: %d simbol, %d baris", candle, len(rows), len(created))
+
+        # notifikasi hanya untuk entri yang benar-benar baru (bukan snapshot pertama)
+        if previous and created:
+            Telegram = self.env["v_binance.telegram"]
+            for direction in ("up", "down"):
+                fresh = created.filtered(
+                    lambda line: line.direction == direction
+                    and (line.symbol_id.id, direction) not in previous)
+                if fresh:
+                    Telegram.notify_new_entries(
+                        direction,
+                        [{"symbol": line.symbol_id.name, "adx": line.adx,
+                          "hist": line.hist, "is_perpetual": line.is_perpetual}
+                         for line in fresh],
+                        candle)
+        return len(created)
 
     @api.model
     def action_run_snapshot(self):
