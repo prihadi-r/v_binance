@@ -11,7 +11,9 @@ Struktur: judul → badge → deskripsi singkat → gambar → daftar isi → is
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-15-4169E1?logo=postgresql&logoColor=white)](https://www.postgresql.org)
 [![License](https://img.shields.io/badge/License-LGPL--3-blue.svg)](LICENSE)
-[![Tests](https://img.shields.io/badge/tests-29%20passed-brightgreen)](#pengujian)
+[![Tests](https://img.shields.io/badge/tests-37%20passed-brightgreen)](#pengujian)
+[![15M](https://img.shields.io/badge/sinyal-15M%20%2B%206H%2F1D%2F1W-blueviolet)](#dashboard-15m)
+[![Telegram](https://img.shields.io/badge/notifikasi-Telegram-26A5E4?logo=telegram&logoColor=white)](#notifikasi-telegram)
 [![Indicators](https://img.shields.io/badge/indikator-MACD%20%2B%20DMI-informational)](#indikator)
 [![Trend](https://img.shields.io/badge/tren-50%20naik%20%2F%2050%20turun-important)](#peringkat-tren-7-hari)
 
@@ -30,6 +32,9 @@ menampilkannya sebagai dashboard, dan memberi **peringkat tren 7 hari** — 50 k
 - [Indikator](#indikator)
 - [Timeframe](#timeframe)
 - [Peringkat tren 7 hari](#peringkat-tren-7-hari)
+- [Sinyal kuat 6H/1D/1W](#sinyal-kuat-6h1d1w)
+- [Dashboard 15M](#dashboard-15m)
+- [Notifikasi Telegram](#notifikasi-telegram)
 - [Arsitektur](#arsitektur)
 - [Struktur repositori](#struktur-repositori)
 - [Instalasi](#instalasi)
@@ -71,12 +76,20 @@ Analisis lengkap beserta angka pengukurannya ada di [`REVIEW.md`](REVIEW.md).
   token saham/ETF.
 - **Persentase pada nama koin** di semua grafik (`EULUSDT +63.10%`), bukan hanya di tooltip.
 - **Dashboard 6 widget**: dua grafik tren, dua tabel peringkat, MACD Top 5, dan riwayat scan.
-- **Dashboard Sinyal Kuat**: 5 uptrend + 5 downtrend dari aturan ADX/DI/MACD/histogram,
-  dengan tiga tingkat ketat (`entry`, `trend`, `loose`) yang bisa dipilih lewat parameter.
+- **Dashboard Sinyal Kuat**: 5 uptrend + 5 downtrend, wajib sepakat di **6H, 1D, dan 1W**,
+  plus **3 candle harian searah** (`G,G,G` / `R,R,R`).
+- **Dashboard 15M**: 5 bullish + 5 bearish dari candle 15M terakhir, dihitung **tiap menit**
+  sehingga sinyal muncul maksimal satu menit setelah candle close.
+- **Aset perpetual**: universe menggabungkan spot dan futures (522 kontrak USDT); bearish
+  hanya untuk koin yang punya pasar perpetual.
+- **Notifikasi Telegram**: satu pesan berisi kelompok BULLISH dan BEARISH, tiap kelompok
+  diurutkan menurut persentase perubahan candle.
+- **Kedaluwarsa sinyal**: sinyal 6H gugur setelah 12 jam, sinyal 15M setelah 60 menit, jadi
+  dashboard tidak pernah menampilkan sinyal basi.
 - **Cron 15 menit** yang idempoten; satu candle hanya dipindai sekali per timeframe.
 - **Backfill sampai tanggal tertentu** (default kemarin) untuk mengisi deret waktu.
 - **Tanpa dependensi tambahan** — indikator ditulis murni Python; tidak butuh pandas/numpy.
-- **29 test otomatis** yang berjalan tanpa jaringan.
+- **37 test otomatis** yang berjalan tanpa jaringan.
 
 ## Indikator
 
@@ -120,11 +133,62 @@ perubahan (%) = (close terakhir / close 7 candle harian sebelumnya − 1) × 100
 
 ![Peringkat tren 7 hari](screenshots/tren-7-hari.png)
 
+## Sinyal kuat 6H/1D/1W
+
+Sebuah koin hanya tampil bila **ketiga timeframe** memenuhi seluruh syarat:
+
+| Syarat | Uptrend | Downtrend |
+|---|---|---|
+| ADX | menembus 20 dari bawah **atau** ≥ 20 pada 3 bar terakhir | sama |
+| DI | `+DI > −DI` | `+DI < −DI` |
+| MACD | `MACD > signal` (histogram hijau) | `MACD < signal` (histogram merah) |
+| Candle harian | **`G,G,G`** (3 hari hijau) | **`R,R,R`** (3 hari merah) |
+| Pasar | spot atau perpetual | **hanya perpetual** |
+| Masa berlaku | 12 jam (`strong_max_age_hours`) | sama |
+
+Tiga tingkat ketat bisa dipilih lewat `v_binance.strong_mode`: `strict` (semua TF),
+`entry` (1D penuh + 6H/1W searah), dan `loose` (DI + ADX 1D + MACD sisi).
+
+![Dashboard Sinyal Kuat](screenshots/sinyal-kuat.png)
+
+## Dashboard 15M
+
+Aturan DMI/MACD yang sama, tetapi dievaluasi pada **candle 15M terakhir** untuk satu
+timeframe saja — tanpa syarat konfluensi.
+
+- Cron berjalan **tiap menit**; pemindaian hanya dilakukan bila ada candle 15M baru,
+  sehingga sinyal muncul ≤ 1 menit setelah candle close.
+- Peringkat memakai ADX tertinggi, maksimal 5 per arah.
+- Sinyal lebih tua dari 60 menit otomatis dicabut (`fast_max_age_minutes`).
+
+![Dashboard 15M](screenshots/dashboard-15m.png)
+
+## Notifikasi Telegram
+
+Setiap kali muncul **entri baru** pada sinyal 15M, modul mengirim satu pesan ke Telegram:
+
+```
+🟢 BULLISH 15M — 3 sinyal
+• NOMUSDT (PERP) · +1.24% · ADX 61.21
+• LABUSDT (PERP) · +0.87% · ADX 51.23
+
+🔴 BEARISH 15M — 2 sinyal
+• STRKUSDT (PERP) · −2.10% · ADX 46.12
+• NEARUSDT (PERP) · −0.95% · ADX 39.02
+
+🕑 Candle 10/12 07:45 UTC
+```
+
+- BULLISH diurutkan dari kenaikan terbesar, BEARISH dari penurunan terdalam.
+- Memakai bot Telegram Hermes di server yang sama; token dan chat id disimpan sebagai
+  parameter Odoo (`v_binance.telegram_*`), bisa diganti dari **Settings ▸ Binance**.
+- Snapshot pertama tidak dikirim, sehingga aktivasi tidak membanjiri chat.
+
 ## Arsitektur
 
 ```mermaid
 flowchart LR
-    A["ir.cron tiap 15 menit"] --> B{candle baru close?}
+    A["ir.cron 15 menit"] --> B{candle baru close?}
     B -- belum --> A
     B -- ya --> C["GET /api/v3/klines"]
     C --> D[buang candle belum close]
@@ -132,8 +196,19 @@ flowchart LR
     E --> F[("v_binance.run + line")]
     A --> G[snapshot tren 7 hari]
     G --> H[("v_binance.trend")]
+
+    T["ir.cron 1 menit"] --> U{candle 15M baru?}
+    U -- belum --> T
+    U -- ya --> V["spot + futures klines"]
+    V --> W["sinyal 15M"]
+    W --> X[("v_binance.fast")]
+    X --> Y["Telegram: BULLISH / BEARISH"]
+
+    S["snapshot sinyal kuat"] --> Z[("v_binance.strong")]
     F --> I[Dashboard / Graph / Pivot]
     H --> I
+    X --> I
+    Z --> I
 ```
 
 ```mermaid
@@ -142,6 +217,8 @@ erDiagram
     v_binance_run       ||--o{ v_binance_line : "run_id"
     v_binance_symbol    ||--o{ v_binance_line : "symbol_id"
     v_binance_symbol    ||--o{ v_binance_trend : "symbol_id"
+    v_binance_symbol    ||--o{ v_binance_strong : "symbol_id"
+    v_binance_symbol    ||--o{ v_binance_fast : "symbol_id"
 ```
 
 Lapisan scanner (`binance_client.py`, `indicators.py`, `scanner.py`) tidak mengimpor Odoo,
@@ -152,7 +229,8 @@ sehingga bisa diuji tanpa database. Lapisan ORM hanya menyimpan hasil.
 ```
 .
 ├── v_binance/                  # modul Odoo 18
-│   ├── models/                 # client, indikator, scanner, ORM, dashboard, board_patch
+│   ├── models/                 # client (spot/futures), indikator, scanner, ORM,
+│   │                           # dashboard builder, telegram, board_patch
 │   ├── views/                  # list, form, graph, pivot, search, menu
 │   ├── data/                   # 4 timeframe default + ir.cron 15 menit
 │   ├── security/               # grup User/Manager + ACL
@@ -200,14 +278,15 @@ Atau `./install_v_binance.sh NAMA_DB` (deteksi service/config/addons_path otomat
 
 | Menu | Fungsi |
 |------|--------|
-| **Dashboard** | Tren Naik (Top 10), Tren Turun (Top 10), Peringkat 50 Naik, Peringkat 50 Turun, MACD % Top 5 (1D), Scan Terakhir |
+| **Dashboard** | Tren Naik (Top 10), Tren Turun (Top 10, perpetual), Peringkat 50 Naik, Peringkat 50 Turun, MACD % Top 5 (1D), Scan Terakhir |
+| **Dashboard Sinyal Kuat** | 5 uptrend + 5 downtrend dari konfluensi 6H/1D/1W |
+| **Dashboard 15M** | 5 bullish + 5 bearish dari candle 15M terakhir, diperbarui tiap menit |
 | **Sinyal** | Daftar `matched`, bisa dialihkan ke graph/pivot/list |
-| **Analisis** | MACD % Top 5, Tren 7 Hari Naik/Turun, Peringkat Tren, Nilai MACD % per Simbol |
+| **Analisis** | MACD % Top 5, Tren 7 Hari Naik/Turun, Peringkat Tren, Nilai MACD % per Simbol, Semua Sinyal Kuat, Semua Sinyal 15M |
 | **Scan** | Riwayat per candle, sumber (cron/manual/backfill), tombol **Scan Ulang** |
 | **Simbol** | Master simbol, harga terakhir, perubahan 7 hari, jumlah sinyal |
 | **Konfigurasi ▸ Timeframe** | Ambang per TF, **Scan Sekarang**, **Backfill** |
-
-![Dashboard Sinyal Kuat](screenshots/sinyal-kuat.png)
+| **Konfigurasi ▸ Pengaturan Binance** | Mode sinyal kuat, cakupan pemindaian, Telegram (token, chat id, uji kirim) |
 
 ![Sinyal per simbol](screenshots/sinyal.png)
 
@@ -230,6 +309,16 @@ Alur singkat:
 | `v_binance.strong_mode` | `entry` | `entry` (1D penuh + 6H/1W searah), `trend`, atau `loose` |
 | `v_binance.strong_universe` | `200` | Jumlah koin yang dipindai untuk sinyal kuat |
 | `v_binance.strong_min_turnover` | `1000000` | Turnover 24 jam minimum kandidat sinyal kuat |
+| `v_binance.strong_max_age_hours` | `12` | Umur maksimum sinyal kuat sebelum dicabut |
+| `v_binance.strong_top` | `5` | Jumlah sinyal per arah |
+| `v_binance.fast_top` | `5` | Jumlah sinyal 15M per arah |
+| `v_binance.fast_universe` | `200` | Koin yang dipindai untuk sinyal 15M |
+| `v_binance.fast_min_turnover` | `3000000` | Turnover 24 jam minimum sinyal 15M |
+| `v_binance.fast_max_age_minutes` | `60` | Umur maksimum sinyal 15M |
+| `v_binance.futures_base_url` | `https://fapi.binance.com` | Endpoint futures untuk perpetual |
+| `v_binance.telegram_enabled` | `0` | Aktifkan notifikasi Telegram |
+| `v_binance.telegram_token` | — | Token bot Telegram (dipakai Hermes) |
+| `v_binance.telegram_chat_id` | — | Chat tujuan notifikasi |
 
 Parameter timeframe (ambang, `min_bars`, jumlah simbol, buffer) ada di record
 `v_binance.timeframe` dan bisa diedit langsung di list view.
@@ -240,7 +329,7 @@ Parameter timeframe (ambang, `min_bars`, jumlah simbol, buffer) ada di record
 odoo -d NAMA_DB -i v_binance --test-enable --test-tags /v_binance --stop-after-init
 ```
 
-**29 test** tanpa jaringan: nilai karakterisasi EMA/RMA/MACD/DMI, sifat arah DMI, batas kalender
+**37 test** tanpa jaringan: nilai karakterisasi EMA/RMA/MACD/DMI, sifat arah DMI, batas kalender
 candle (termasuk pergantian tahun), filter universe, aturan `matched`, alur simpan scan,
 idempotensi, backfill, penyusunan dashboard, dan peringkat tren (termasuk pembuangan token saham).
 
@@ -309,6 +398,6 @@ Dirilis di bawah [GNU LGPL-3.0](LICENSE) — teks lengkap ada di [`LICENSE`](LIC
 Untuk merilis versi baru, gunakan tag yang mengikuti versi modul:
 
 ```bash
-git tag -a v18.2.1.9.0 -m "v_binance 18.2.1.9.0"
-git push origin v18.2.1.9.0
+git tag -a v18.3.2.0.0 -m "v_binance 18.3.2.0.0"
+git push origin v18.3.2.0.0
 ```
