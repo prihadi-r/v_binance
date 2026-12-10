@@ -27,6 +27,7 @@ class VBinanceFast(models.Model):
     minus_di = fields.Float(string="-DI", digits=(8, 4), aggregator="avg")
     macd = fields.Float(string="MACD", digits=(16, 8), aggregator="avg")
     hist = fields.Float(string="Histogram", digits=(16, 8), aggregator="avg")
+    change_pct = fields.Float(string="Perubahan (%)", digits=(10, 4), aggregator="avg")
     is_perpetual = fields.Boolean(string="Perpetual", default=False, index=True)
     is_latest = fields.Boolean(string="Snapshot Terakhir", default=False, index=True)
     name = fields.Char(compute="_compute_name", store=True)
@@ -122,6 +123,7 @@ class VBinanceFast(models.Model):
                     "adx": row["adx"], "plus_di": row["plus_di"],
                     "minus_di": row["minus_di"], "macd": row["macd"],
                     "hist": row["hist"], "is_perpetual": row["is_perpetual"],
+                    "change_pct": row.get("change_pct") or 0.0,
                     "is_latest": True,
                 })
         created = self.browse(self.create(values).ids) if values else self.browse()
@@ -129,18 +131,17 @@ class VBinanceFast(models.Model):
 
         # notifikasi hanya untuk entri yang benar-benar baru (bukan snapshot pertama)
         if previous and created:
-            Telegram = self.env["v_binance.telegram"]
-            for direction in ("up", "down"):
+            def _rows(direction):
                 fresh = created.filtered(
                     lambda line: line.direction == direction
                     and (line.symbol_id.id, direction) not in previous)
-                if fresh:
-                    Telegram.notify_new_entries(
-                        direction,
-                        [{"symbol": line.symbol_id.name, "adx": line.adx,
-                          "hist": line.hist, "is_perpetual": line.is_perpetual}
-                         for line in fresh],
-                        candle)
+                return [{"symbol": line.symbol_id.name, "adx": line.adx,
+                         "hist": line.hist, "is_perpetual": line.is_perpetual,
+                         "change_pct": line.change_pct}
+                        for line in fresh]
+
+            self.env["v_binance.telegram"].notify_groups(
+                _rows("up"), _rows("down"), candle)
         return len(created)
 
     @api.model

@@ -56,20 +56,34 @@ class VBinanceTelegram(models.AbstractModel):
         return {"sent": True}
 
     @api.model
-    def notify_new_entries(self, direction, rows, candle_time):
-        """Kirim ringkasan sinyal baru untuk satu arah."""
-        if not rows:
+    def notify_groups(self, up_rows, down_rows, candle_time):
+        """Satu pesan berisi dua kelompok: BULLISH dan BEARISH.
+
+        Setiap kelompok diurutkan menurut persentase perubahan candle terakhir:
+        bullish dari kenaikan terbesar, bearish dari penurunan terdalam.
+        """
+        if not up_rows and not down_rows:
             return {"sent": False, "reason": "tidak ada sinyal baru"}
-        title = "BULLISH" if direction == "up" else "BEARISH"
-        icon = "\U0001F7E2" if direction == "up" else "\U0001F534"
-        lines = ["%s <b>%s 15M</b> — %d sinyal baru" % (icon, title, len(rows))]
-        for row in rows:
-            lines.append("• <b>%s</b>%s · ADX %.2f · hist %+.6f" % (
-                row["symbol"], " (PERP)" if row.get("is_perpetual") else "",
-                row["adx"] or 0.0, row["hist"] or 0.0))
+
+        blocks = []
+        if up_rows:
+            rows = sorted(up_rows, key=lambda r: r.get("change_pct") or 0.0, reverse=True)
+            blocks.append(self._block("\U0001F7E2", "BULLISH", rows))
+        if down_rows:
+            rows = sorted(down_rows, key=lambda r: r.get("change_pct") or 0.0)
+            blocks.append(self._block("\U0001F534", "BEARISH", rows))
         if candle_time:
-            lines.append("\U0001F551 Candle %s UTC" % candle_time.strftime("%d/%m %H:%M"))
-        return self.send("\n".join(lines))
+            blocks.append("\U0001F551 <i>Candle %s UTC</i>" % candle_time.strftime("%d/%m %H:%M"))
+        return self.send("\n\n".join(blocks))
+
+    @api.model
+    def _block(self, icon, title, rows):
+        lines = ["%s <b>%s 15M</b> — %d sinyal" % (icon, title, len(rows))]
+        for row in rows:
+            lines.append("• <b>%s</b>%s · %+.2f%% · ADX %.2f" % (
+                row["symbol"], " (PERP)" if row.get("is_perpetual") else "",
+                row.get("change_pct") or 0.0, row.get("adx") or 0.0))
+        return "\n".join(lines)
 
     @api.model
     def action_send_test(self):

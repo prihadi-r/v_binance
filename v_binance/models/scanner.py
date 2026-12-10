@@ -756,8 +756,11 @@ def fast_scan(client: BinanceClient, interval: str = "15m", lookback: int = 5,
         if not metrics:
             return None
         opened = datetime.fromtimestamp(closed[-1]["open_time"] / 1000, timezone.utc)
+        last = closed[-1]
+        change = ((last["close"] / last["open"] - 1.0) * 100.0) if last["open"] else 0.0
         return {
             "symbol": symbol, "is_perpetual": is_perp, "volume": volume,
+            "change_pct": change,
             "candle_time": opened.replace(tzinfo=None),
             "adx": metrics["adx"], "plus_di": metrics["plus_di"],
             "minus_di": metrics["minus_di"], "macd": metrics["macd"],

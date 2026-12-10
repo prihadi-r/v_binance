@@ -11,6 +11,7 @@
                 <field name="name" string="Simbol"/>
                 <field name="candle_time"/>
                 <field name="is_perpetual" widget="boolean_toggle" string="Perp"/>
+                <field name="change_pct"/>
                 <field name="adx"/>
                 <field name="hist"/>
                 <field name="plus_di" optional="hide"/>
