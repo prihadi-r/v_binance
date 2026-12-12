@@ -5,7 +5,7 @@
     # Odoo 18.2 menolak manifest yang serie-nya berbeda (mis. 18.3.x) dengan
     # "invalid manifest", sehingga modul tidak pernah dimuat. Server lokal
     # melaporkan 18.2alpha1, jadi versi ini harus 18.2.x.
-    "version": "18.2.10.2.0",
+    "version": "18.2.10.3.0",
     "summary": "Pemindai MACD + DMI/ADX Binance untuk 6H, 1D, 1W dan 1M, "
                "lengkap dengan grafik dan dashboard",
     "description": """

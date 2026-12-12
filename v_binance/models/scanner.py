@@ -521,21 +521,19 @@ def trend_snapshot(client: BinanceClient, end_date, min_turnover: float = 1_000_
 STRONG_TIMEFRAMES = ("6H", "1D", "1W")
 STRONG_INTERVALS = {"6H": "6h", "1D": "1d", "1W": "1w"}
 
+# Aturan sinyal kuat 1D: 3 candle harian searah + konfirmasi 4H.
+STRONG_1D_TIMEFRAMES = ("4H", "1D")
+STRONG_1D_INTERVALS = {"4H": "4h", "1D": "1d"}
 
-def strong_scan(client: BinanceClient, lookback: int = 5,
-                min_turnover: float = 5_000_000.0, universe: int = 120,
-                excluded_bases: Iterable[str] = (), max_workers: int = 8,
-                futures_client: "BinanceClient | None" = None) -> List[dict]:
-    """Kandidat sinyal kuat: arah DI harus sama di 6H, 1D, dan 1W.
 
-    Untuk setiap TF dihitung apakah keempat kriteria terpenuhi:
-    ADX menembus 20 dari bawah (``lookback`` bar), arah DI, garis MACD menembus 0,
-    dan warna histogram. Hasil berisi skor 0-12 dan jumlah TF yang lolos penuh.
+def _strong_candidates(client: BinanceClient, min_turnover: float,
+                       universe: int, excluded_bases: Iterable[str],
+                       futures_client: "BinanceClient | None") -> List[tuple]:
+    """Universe spot + perpetual untuk sinyal kuat, urut turnover 24 jam.
+
+    Mengembalikan ``(symbol, volume, is_perpetual, client)``. Perpetual
+    diutamakan bila simbol yang sama tersedia di spot dan futures.
     """
-    from concurrent.futures import ThreadPoolExecutor
-
-    now_ms = client.server_time_ms()
-    # (symbol, volume, is_perpetual, client) - perpetual diutamakan bila ada
     pool = {}
     for ticker in client.tickers_24h():
         symbol = ticker.get("symbol", "")
@@ -569,8 +567,25 @@ def strong_scan(client: BinanceClient, lookback: int = 5,
                 if volume >= min_turnover:
                     pool[symbol] = (symbol, volume, True, futures_client)
         except BinanceError as exc:  # futures opsional
-            print("futures tidak tersedia:", exc)
-    candidates = sorted(pool.values(), key=lambda item: -item[1])[:universe]
+            _logger.warning("v_binance: futures tidak tersedia (%s)", exc)
+    return sorted(pool.values(), key=lambda item: -item[1])[:universe]
+
+
+def strong_scan(client: BinanceClient, lookback: int = 5,
+                min_turnover: float = 5_000_000.0, universe: int = 120,
+                excluded_bases: Iterable[str] = (), max_workers: int = 8,
+                futures_client: "BinanceClient | None" = None) -> List[dict]:
+    """Kandidat sinyal kuat: arah DI harus sama di 6H, 1D, dan 1W.
+
+    Untuk setiap TF dihitung apakah keempat kriteria terpenuhi:
+    ADX menembus 20 dari bawah (``lookback`` bar), arah DI, garis MACD menembus 0,
+    dan warna histogram. Hasil berisi skor 0-12 dan jumlah TF yang lolos penuh.
+    """
+    from concurrent.futures import ThreadPoolExecutor
+
+    now_ms = client.server_time_ms()
+    candidates = _strong_candidates(client, min_turnover, universe,
+                                    excluded_bases, futures_client)
 
     cfg = {"macd_pct_max": 1e9, "adx_band": False, "adx_min": 0.0,
            "adx_max": 100.0, "slope_bars": 1, "cross_lookback": lookback}
@@ -704,6 +719,130 @@ def rank_strong(rows: List[dict], direction: str, top: int = 5,
     picked.sort(key=lambda row: (row["flags"][direction]["full"],
                                  row["flags"][direction]["score"],
                                  row["adx"] or 0.0), reverse=True)
+    return picked[:top]
+
+
+# --------------------------------------- sinyal kuat 1D + konfirmasi 4H
+def strong_1d_scan(client: BinanceClient, lookback: int = 5,
+                   min_turnover: float = 1_000_000.0, universe: int = 200,
+                   excluded_bases: Iterable[str] = (), max_workers: int = 8,
+                   futures_client: "BinanceClient | None" = None) -> List[dict]:
+    """Sinyal kuat 1D: tiga candle harian searah, dikonfirmasi 4H.
+
+    Syarat per arah:
+      * tiga candle harian terakhir semuanya hijau (up) atau merah (down);
+      * 4H searah: ``+DI > -DI`` dan histogram > 0 (up), kebalikannya (down).
+
+    ADX/DI/histogram 1D tetap dihitung dan disimpan untuk ditampilkan, tetapi
+    bukan syarat. Peringkat memakai ADX 4H tertinggi (lihat rank_strong_1d).
+    """
+    from concurrent.futures import ThreadPoolExecutor
+
+    now_ms = client.server_time_ms()
+    candidates = _strong_candidates(client, min_turnover, universe,
+                                    excluded_bases, futures_client)
+    cfg = {"macd_pct_max": 1e9, "adx_band": False, "adx_min": 0.0,
+           "adx_max": 100.0, "slope_bars": 1, "cross_lookback": lookback}
+
+    def work(item):
+        symbol, _volume, is_perp, source = item
+        try:
+            raw_daily = source.klines(symbol, STRONG_1D_INTERVALS["1D"], 300)
+            raw_four = source.klines(symbol, STRONG_1D_INTERVALS["4H"], 300)
+        except BinanceError:
+            return None
+        daily = [parse_kline(r) for r in raw_daily if int(r[6]) < now_ms]
+        four = [parse_kline(r) for r in raw_four if int(r[6]) < now_ms]
+        # 120 candle 4H = 20 hari; cukup untuk MACD/ADX matang.
+        if len(four) < 120 or len(daily) < 3:
+            return None
+        m4 = evaluate_at(candle_series(four), cfg, -1)
+        if not m4:
+            return None
+        m1 = evaluate_at(candle_series(daily), cfg, -1) or {}
+
+        last_three = daily[-3:]
+        dir3 = ["G" if c["close"] >= c["open"] else "R" for c in last_three]
+        dir3_up = len(dir3) == 3 and all(x == "G" for x in dir3)
+        dir3_down = len(dir3) == 3 and all(x == "R" for x in dir3)
+
+        def conditions(metrics, direction):
+            adx_ok = bool(metrics["adx_above3"]
+                          or metrics["adx_cross_up_bars"] >= 0)
+            if direction == "up":
+                return [adx_ok, metrics["plus_di"] > metrics["minus_di"],
+                        metrics["hist"] > 0]
+            return [adx_ok, metrics["plus_di"] < metrics["minus_di"],
+                    metrics["hist"] < 0]
+
+        opened_4h = datetime.fromtimestamp(four[-1]["open_time"] / 1000, timezone.utc)
+        opened_1d = datetime.fromtimestamp(daily[-1]["open_time"] / 1000, timezone.utc)
+        row = {
+            "symbol": symbol,
+            "is_perpetual": is_perp,
+            "dir3": ",".join(dir3),
+            "dir3_up": dir3_up,
+            "dir3_down": dir3_down,
+            "candle_4h": opened_4h.replace(tzinfo=None),
+            "candle_1d": opened_1d.date(),
+            # metrik 4H: syarat konfirmasi + peringkat
+            "adx": m4["adx"], "plus_di": m4["plus_di"],
+            "minus_di": m4["minus_di"], "macd": m4["macd"],
+            "hist": m4["hist"],
+            # metrik 1D: hanya untuk ditampilkan
+            "adx_1d": m1.get("adx") or 0.0,
+            "plus_di_1d": m1.get("plus_di") or 0.0,
+            "minus_di_1d": m1.get("minus_di") or 0.0,
+            "macd_1d": m1.get("macd") or 0.0,
+            "hist_1d": m1.get("hist") or 0.0,
+            "tf": {}, "flags": {},
+        }
+        for direction in ("up", "down"):
+            conds = conditions(m4, direction)
+            dir_ok = dir3_up if direction == "up" else dir3_down
+            aligned = conds[1] and conds[2]
+            row["tf"][direction] = {
+                "4H": {"adx_ok": conds[0], "di": conds[1], "hist": conds[2],
+                       "full": all(conds)},
+                "1D": {"dir3": dir_ok},
+            }
+            row["flags"][direction] = {
+                # 3 kondisi 4H + 1 kondisi 3 candle harian
+                "score": sum(1 for c in conds if c) + (1 if dir_ok else 0),
+                "full": (1 if dir_ok else 0) + (1 if aligned else 0),
+                "detail": "4H:%s 1D:%s" % (
+                    "Y" if aligned else "-",
+                    ",".join(dir3) if dir_ok else "-"),
+            }
+        return row
+
+    results = []
+    with ThreadPoolExecutor(max_workers=max_workers) as pool:
+        for row in pool.map(work, candidates):
+            if row:
+                results.append(row)
+    return results
+
+
+def rank_strong_1d(rows: List[dict], direction: str, top: int = 5,
+                   require_4h_adx: bool = False) -> List[dict]:
+    """Pilih ``top`` sinyal 1D+4H satu arah, urut ADX 4H tertinggi.
+
+    ``require_4h_adx`` menambah syarat ADX 4H kuat (tembus 20 / ≥20 tiga bar);
+    default hanya arah DI dan histogram 4H yang harus searah.
+    """
+    flag = "dir3_up" if direction == "up" else "dir3_down"
+    picked = [row for row in rows if row.get(flag)]
+    if direction == "down":
+        # downtrend hanya untuk aset yang punya pasar perpetual
+        picked = [row for row in picked if row.get("is_perpetual")]
+    picked = [row for row in picked
+              if row["tf"][direction]["4H"]["di"]
+              and row["tf"][direction]["4H"]["hist"]]
+    if require_4h_adx:
+        picked = [row for row in picked
+                  if row["tf"][direction]["4H"]["adx_ok"]]
+    picked.sort(key=lambda row: row["adx"] or 0.0, reverse=True)
     return picked[:top]
 
 

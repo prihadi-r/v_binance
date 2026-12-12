@@ -1,17 +1,19 @@
 # -*- coding: utf-8 -*-
 """Sinyal tren kuat: 5 strong uptrend dan 5 strong downtrend.
 
-Sebuah koin dianggap layak hanya bila **6H, 1D, dan 1W** berada pada kondisi
-yang sama (konfluensi):
+Aturan bawaan (mode ``1d4h``) adalah **sinyal kuat 1D**:
 
-* ADX menembus 20 dari bawah, **atau** sudah >= 20 pada 3 bar terakhir
-* +DI di atas -DI (uptrend) atau di bawah -DI (downtrend)
-* histogram MACD hijau = MACD di atas signal (uptrend), merah = di bawah signal
+* tiga candle harian terakhir searah: ``G,G,G`` untuk uptrend, ``R,R,R``
+  untuk downtrend;
+* 4H searah: ``+DI > -DI`` dan histogram MACD > 0 (uptrend), kebalikannya
+  untuk downtrend.
 
-Peringkat memakai jumlah timeframe yang cocok, lalu ADX 1D tertinggi.
+ADX/DI/histogram 1D hanya ditampilkan, bukan syarat. Peringkat memakai ADX 4H
+tertinggi. Mode lama ``entry``/``strict``/``trend``/``loose`` tetap tersedia
+untuk aturan konfluensi 6H/1D/1W.
 """
 import logging
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 from odoo import api, fields, models
 
@@ -36,20 +38,26 @@ class VBinanceStrong(models.Model):
     rank = fields.Integer(string="Peringkat", required=True)
     match_count = fields.Integer(
         string="TF Cocok", default=0,
-        help="Berapa dari 6H/1D/1W yang memenuhi seluruh kriteria (0-3).")
+        help="Mode 1D+4H: 0-2 (3 candle harian + konfirmasi 4H). "
+             "Mode lama: berapa dari 6H/1D/1W yang memenuhi seluruh kriteria.")
     score = fields.Integer(
         string="Skor", default=0,
-        help="Jumlah kondisi terpenuhi di ketiga TF (maks 12): ADX tembus 20, "
-             "arah DI, MACD tembus 0, warna histogram.")
+        help="Mode 1D+4H: maks 4 (ADX 4H, arah DI 4H, histogram 4H, "
+             "3 candle harian). Mode lama: maks 12.")
     detail = fields.Char(string="Rincian per TF")
     adx = fields.Float(string="ADX 1D", digits=(8, 4), aggregator="avg")
     plus_di = fields.Float(string="+DI 1D", digits=(8, 4), aggregator="avg")
     minus_di = fields.Float(string="-DI 1D", digits=(8, 4), aggregator="avg")
     macd = fields.Float(string="MACD 1D", digits=(16, 8), aggregator="avg")
     hist = fields.Float(string="Histogram 1D", digits=(16, 8), aggregator="avg")
+    candle_4h = fields.Datetime(
+        string="Candle 4H", index=True,
+        help="Waktu buka candle 4H yang mengonfirmasi sinyal 1D.")
+    adx_4h = fields.Float(string="ADX 4H", digits=(8, 4), aggregator="avg")
+    hist_4h = fields.Float(string="Histogram 4H", digits=(16, 8), aggregator="avg")
     candle_6h = fields.Datetime(
         string="Candle 6H", index=True,
-        help="Waktu buka candle 6H yang menjadi dasar snapshot ini.")
+        help="Dipakai mode lama berbasis 6H/1D/1W.")
     dir3 = fields.Char(
         string="3 Candle Harian",
         help="Arah tiga candle harian terakhir (G=hijau, R=merah). Sinyal hanya "
@@ -73,11 +81,11 @@ class VBinanceStrong(models.Model):
              "Satu simbol hanya boleh muncul sekali per tanggal dan arah."),
         ]
 
-    @api.depends("symbol_id", "direction", "adx_6h", "adx", "is_perpetual")
+    @api.depends("symbol_id", "direction", "adx_4h", "adx_6h", "adx", "is_perpetual")
     def _compute_name(self):
         for row in self:
-            adx = row.adx_6h or row.adx or 0.0
-            row.name = "%s%s %s (ADX6H %.2f)" % (
+            adx = row.adx_4h or row.adx_6h or row.adx or 0.0
+            row.name = "%s%s %s (ADX4H %.2f)" % (
                 row.symbol_id.name or "",
                 " PERP" if row.is_perpetual else "",
                 "UP" if row.direction == "up" else "DOWN",
@@ -91,7 +99,7 @@ class VBinanceStrong(models.Model):
             # berapa TF yang WAJIB memenuhi seluruh kriteria (1..3).
             # default 3 = 6H, 1D, dan 1W semuanya harus lolos; tidak ada pengecualian.
             "required": int(params.get_param("v_binance.strong_required_tf", 0) or 0),
-            "mode": params.get_param("v_binance.strong_mode", "entry") or "entry",
+            "mode": params.get_param("v_binance.strong_mode", "1d4h") or "1d4h",
             "entry_tf": params.get_param("v_binance.strong_entry_tf", "1D") or "1D",
             "top": int(params.get_param("v_binance.strong_top", 5) or 5),
             "lookback": int(params.get_param("v_binance.strong_lookback", 5) or 5),
@@ -112,7 +120,9 @@ class VBinanceStrong(models.Model):
         if hours is None:
             hours = self._config()["max_age_hours"]
         limit = fields.Datetime.now() - timedelta(hours=hours)
-        stale = self.search([("is_latest", "=", True), ("candle_6h", "<", limit)])
+        stale = self.search([("is_latest", "=", True), "|",
+                             ("candle_4h", "<", limit),
+                             ("candle_6h", "<", limit)])
         if stale:
             stale.write({"is_latest": False})
             _logger.info("v_binance strong: %d sinyal kedaluwarsa (>%d jam)",
@@ -135,27 +145,41 @@ class VBinanceStrong(models.Model):
         cfg = self._config()
         self._expire_stale(cfg["max_age_hours"])
         client = self.env["v_binance.run"]._client()
+        rule = cfg["mode"]
         try:
             stock_bases = self.env["v_binance.trend"]._stock_bases()
             futures = scanner.futures_client(self.env)
-            rows = scanner.strong_scan(
-                client, lookback=cfg["lookback"],
-                min_turnover=cfg["min_turnover"], universe=cfg["universe"],
-                excluded_bases=stock_bases, futures_client=futures)
+            if rule == "1d4h":
+                rows = scanner.strong_1d_scan(
+                    client, lookback=cfg["lookback"],
+                    min_turnover=cfg["min_turnover"], universe=cfg["universe"],
+                    excluded_bases=stock_bases, futures_client=futures)
+            else:
+                rows = scanner.strong_scan(
+                    client, lookback=cfg["lookback"],
+                    min_turnover=cfg["min_turnover"], universe=cfg["universe"],
+                    excluded_bases=stock_bases, futures_client=futures)
         except Exception:  # noqa: BLE001 - cron tidak boleh mati
             _logger.exception("v_binance strong: gagal memindai")
             # jangan biarkan hasil lama tampil seolah masih berlaku
             self.search([("is_latest", "=", True)]).write({"is_latest": False})
             return 0
 
-        # basis waktu = candle 6H (paling cepat berubah)
-        def _six(row):
-            return (row.get("tf_metrics") or {}).get("6H") or {}
+        if rule == "1d4h":
+            date = next((row.get("candle_1d") for row in rows
+                         if row.get("candle_1d")), None)
+        else:
+            # basis waktu mode lama = candle 6H (paling cepat berubah)
+            def _six(row):
+                return (row.get("tf_metrics") or {}).get("6H") or {}
 
-        date = next((_six(row).get("date") for row in rows if _six(row).get("date")), None)
+            date = next((_six(row).get("date") for row in rows
+                         if _six(row).get("date")), None)
+            if not date:
+                date = next((row.get("date") for row in rows if row.get("date")), None)
         if not date:
-            date = next((row.get("date") for row in rows if row.get("date")), None)
-        if not date:
+            # tidak ada kandidat sama sekali: kosongkan snapshot lama
+            self.search([("is_latest", "=", True)]).write({"is_latest": False})
             return 0
 
         self.search([("is_latest", "=", True)]).write({"is_latest": False})
@@ -163,21 +187,16 @@ class VBinanceStrong(models.Model):
 
         values = []
         for direction in ("up", "down"):
-            for position, row in enumerate(
-                    scanner.rank_strong(rows, direction, cfg["top"], cfg["required"],
-                                        cfg["mode"], cfg["entry_tf"]),
-                    start=1):
+            if rule == "1d4h":
+                picked = scanner.rank_strong_1d(rows, direction, cfg["top"])
+            else:
+                picked = scanner.rank_strong(
+                    rows, direction, cfg["top"], cfg["required"],
+                    cfg["mode"], cfg["entry_tf"])
+            for position, row in enumerate(picked, start=1):
                 flags = row["flags"][direction]
-                metrics = row.get("tf_metrics") or {}
-                six = metrics.get("6H") or {}
-                week = metrics.get("1W") or {}
-                values.append({
+                base = {
                     "date": date,
-                    "candle_6h": six.get("candle_time") or False,
-                    "adx_6h": six.get("adx") or 0.0,
-                    "hist_6h": six.get("hist") or 0.0,
-                    "adx_1w": week.get("adx") or 0.0,
-                    "hist_1w": week.get("hist") or 0.0,
                     "symbol_id": self.env["v_binance.symbol"]._ensure_symbols(
                         [row["symbol"]])[row["symbol"]].id,
                     "direction": direction,
@@ -185,22 +204,48 @@ class VBinanceStrong(models.Model):
                     "match_count": flags["full"],
                     "score": flags["score"],
                     "detail": flags["detail"],
-                    "adx": row["adx"], "plus_di": row["plus_di"],
-                    "minus_di": row["minus_di"], "macd": row["macd"],
-                    "hist": row["hist"], "is_latest": True,
+                    "is_latest": True,
                     "dir3": row.get("dir3"),
                     "is_perpetual": bool(row.get("is_perpetual")),
-                })
+                }
+                if rule == "1d4h":
+                    base.update({
+                        "candle_4h": row.get("candle_4h") or False,
+                        "adx_4h": row.get("adx") or 0.0,
+                        "hist_4h": row.get("hist") or 0.0,
+                        "adx": row.get("adx_1d") or 0.0,
+                        "plus_di": row.get("plus_di_1d") or 0.0,
+                        "minus_di": row.get("minus_di_1d") or 0.0,
+                        "macd": row.get("macd_1d") or 0.0,
+                        "hist": row.get("hist_1d") or 0.0,
+                    })
+                else:
+                    metrics = row.get("tf_metrics") or {}
+                    six = metrics.get("6H") or {}
+                    week = metrics.get("1W") or {}
+                    base.update({
+                        "candle_6h": six.get("candle_time") or False,
+                        "adx_6h": six.get("adx") or 0.0,
+                        "hist_6h": six.get("hist") or 0.0,
+                        "adx_1w": week.get("adx") or 0.0,
+                        "hist_1w": week.get("hist") or 0.0,
+                        "adx": row.get("adx") or 0.0,
+                        "plus_di": row.get("plus_di") or 0.0,
+                        "minus_di": row.get("minus_di") or 0.0,
+                        "macd": row.get("macd") or 0.0,
+                        "hist": row.get("hist") or 0.0,
+                    })
+                values.append(base)
         if values:
             self.create(values)
-        _logger.info("v_binance strong %s: %d simbol dipindai, %d baris",
-                     date, len(rows), len(values))
+        _logger.info("v_binance strong (%s) %s: %d simbol dipindai, %d baris",
+                     rule, date, len(rows), len(values))
         return len(values)
 
     @api.model
     def action_probe(self):
         """Penanda versi kode: dipakai untuk memastikan modul baru sudah termuat."""
-        return "strong-v19-tg-groups"
+        return "strong-v20-1d4h"
 
     @api.model
     def action_run_snapshot(self):

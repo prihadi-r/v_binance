@@ -9,7 +9,7 @@ nilainya tetap disimpan di ``ir.config_parameter`` yang sama.
 from odoo import api, fields, models
 
 PARAMS = {
-    "v_binance_strong_mode": ("v_binance.strong_mode", "entry", str),
+    "v_binance_strong_mode": ("v_binance.strong_mode", "1d4h", str),
     "v_binance_strong_universe": ("v_binance.strong_universe", 200, int),
     "v_binance_strong_min_turnover": ("v_binance.strong_min_turnover", 1_000_000.0, float),
     "v_binance_strong_top": ("v_binance.strong_top", 5, int),
@@ -22,7 +22,7 @@ PARAMS = {
     "v_binance_timeout": ("v_binance.timeout", 20, int),
 }
 
-STRONG_MODES = ("entry", "trend", "loose")
+STRONG_MODES = ("1d4h", "entry", "trend", "loose")
 
 
 class VBinanceSettings(models.TransientModel):
@@ -30,11 +30,13 @@ class VBinanceSettings(models.TransientModel):
     _description = "Pengaturan Binance"
 
     v_binance_strong_mode = fields.Selection(
-        [("entry", "Entry — aturan persis (ADX tembus 20 + MACD tembus 0)"),
-         ("trend", "Trend — ADX naik + histogram searah di 3 TF"),
-         ("loose", "Loose — DI searah 3 TF + ADX 1D >= 20 + MACD di sisi arah")],
-        string="Mode Sinyal Kuat", default="entry", required=True,
-        help="Menentukan seberapa ketat kandidat dashboard Sinyal Kuat disaring.")
+        [("1d4h", "1D + 4H — 3 candle harian searah & konfirmasi 4H"),
+         ("entry", "Entry (lama) — 1D penuh + 6H/1W searah"),
+         ("trend", "Trend (lama) — ADX naik + histogram searah di 3 TF"),
+         ("loose", "Loose (lama) — DI searah 3 TF + ADX 1D >= 20 + MACD sisi")],
+        string="Mode Sinyal Kuat", default="1d4h", required=True,
+        help="Bawaan: sinyal kuat 1D — tiga candle harian searah dan 4H "
+             "mengonfirmasi arah. Mode lama memakai konfluensi 6H/1D/1W.")
     v_binance_strong_universe = fields.Integer(
         string="Jumlah Koin Dipindai", default=200,
         help="Berapa koin (diurut turnover 24 jam) yang diperiksa untuk sinyal kuat.")
@@ -73,13 +75,13 @@ class VBinanceSettings(models.TransientModel):
                 except (TypeError, ValueError):
                     res[field] = default
         if res.get("v_binance_strong_mode") not in STRONG_MODES:
-            res["v_binance_strong_mode"] = "entry"
+            res["v_binance_strong_mode"] = "1d4h"
         return res
 
     def action_save(self):
         self.ensure_one()
         params = self.env["ir.config_parameter"].sudo()
-        params.set_param("v_binance.strong_mode", self.v_binance_strong_mode or "entry")
+        params.set_param("v_binance.strong_mode", self.v_binance_strong_mode or "1d4h")
         params.set_param("v_binance.strong_universe", self.v_binance_strong_universe or 200)
         params.set_param("v_binance.strong_min_turnover",
                          self.v_binance_strong_min_turnover or 0.0)

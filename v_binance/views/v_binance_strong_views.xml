@@ -9,13 +9,17 @@
                   decoration-danger="direction == 'down'">
                 <field name="rank"/>
                 <field name="name" string="Simbol"/>
-                <field name="candle_6h"/>
+                <field name="candle_4h"/>
                 <field name="is_perpetual" widget="boolean_toggle" string="Perp"/>
                 <field name="dir3"/>
                 <field name="match_count" string="TF"/>
-                <field name="adx_6h"/>
-                <field name="hist_6h"/>
+                <field name="adx_4h"/>
+                <field name="hist_4h"/>
                 <field name="adx" optional="hide"/>
+                <field name="hist" optional="hide"/>
+                <field name="candle_6h" optional="hide"/>
+                <field name="adx_6h" optional="hide"/>
+                <field name="hist_6h" optional="hide"/>
                 <field name="adx_1w" optional="hide"/>
                 <field name="hist_1w" optional="hide"/>
                 <field name="score" optional="hide"/>

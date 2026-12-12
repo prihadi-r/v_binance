@@ -143,3 +143,53 @@ class TestRankStrong(TransactionCase):
         full = _tf(full=True, macd=True, adx_cross=True)
         rows = [_row("S%d" % i, 20 + i, up_score=i, tf={"1D": full}) for i in range(10)]
         self.assertEqual(len(scanner.rank_strong(rows, "up", top=5)), 5)
+
+
+def _row_1d(symbol, adx4h, up=True, perpetual=True, di=True, hist=True,
+            dir3=True, adx_ok=True):
+    direction = "up" if up else "down"
+    return {
+        "symbol": symbol,
+        "adx": adx4h,
+        "is_perpetual": perpetual,
+        "dir3_up": dir3 and up,
+        "dir3_down": dir3 and not up,
+        "tf": {
+            "up": {"4H": {"di": di, "hist": hist, "adx_ok": adx_ok}},
+            "down": {"4H": {"di": di, "hist": hist, "adx_ok": adx_ok}},
+        },
+        "flags": {direction: {"full": 2, "score": 4, "detail": "4H:Y 1D:Y"}},
+    }
+
+
+@tagged("post_install", "-at_install")
+class TestRankStrong1D(TransactionCase):
+    def test_requires_three_candles_and_4h_agreement(self):
+        rows = [
+            _row_1d("OK", 30),
+            _row_1d("NODIR", 30, dir3=False),
+            _row_1d("NODI", 30, di=False),
+            _row_1d("NOHIST", 30, hist=False),
+        ]
+        picked = [r["symbol"] for r in scanner.rank_strong_1d(rows, "up")]
+        self.assertEqual(picked, ["OK"])
+
+    def test_downtrend_only_perpetual(self):
+        rows = [_row_1d("SPOT", 30, up=False, perpetual=False),
+                _row_1d("PERP", 30, up=False, perpetual=True)]
+        picked = [r["symbol"] for r in scanner.rank_strong_1d(rows, "down")]
+        self.assertEqual(picked, ["PERP"])
+
+    def test_ranked_by_4h_adx(self):
+        rows = [_row_1d("LOW", 15), _row_1d("HIGH", 45), _row_1d("MID", 30)]
+        picked = [r["symbol"] for r in scanner.rank_strong_1d(rows, "up")]
+        self.assertEqual(picked, ["HIGH", "MID", "LOW"])
+
+    def test_require_4h_adx(self):
+        rows = [_row_1d("WEAK", 30, adx_ok=False), _row_1d("STRONG", 30, adx_ok=True)]
+        self.assertEqual([r["symbol"] for r in scanner.rank_strong_1d(
+            rows, "up", require_4h_adx=True)], ["STRONG"])
+
+    def test_top_limit(self):
+        rows = [_row_1d("S%d" % i, 20 + i) for i in range(10)]
+        self.assertEqual(len(scanner.rank_strong_1d(rows, "up", top=5)), 5)

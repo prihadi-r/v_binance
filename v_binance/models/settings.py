@@ -7,12 +7,14 @@ class ResConfigSettings(models.TransientModel):
     _inherit = "res.config.settings"
 
     v_binance_strong_mode = fields.Selection(
-        [("entry", "Entry — aturan persis (ADX tembus 20 + MACD tembus 0)"),
-         ("trend", "Trend — ADX naik + histogram searah di 3 TF"),
-         ("loose", "Loose — DI searah 3 TF + ADX 1D >= 20 + MACD di sisi arah")],
-        string="Mode Sinyal Kuat", default="entry",
+        [("1d4h", "1D + 4H — 3 candle harian searah & konfirmasi 4H"),
+         ("entry", "Entry (lama) — 1D penuh + 6H/1W searah"),
+         ("trend", "Trend (lama) — ADX naik + histogram searah di 3 TF"),
+         ("loose", "Loose (lama) — DI searah 3 TF + ADX 1D >= 20 + MACD sisi")],
+        string="Mode Sinyal Kuat", default="1d4h",
         config_parameter="v_binance.strong_mode",
-        help="Menentukan seberapa ketat kandidat dashboard Sinyal Kuat disaring.")
+        help="Bawaan: sinyal kuat 1D — tiga candle harian searah dan 4H "
+             "mengonfirmasi arah. Mode lama memakai konfluensi 6H/1D/1W.")
     v_binance_strong_universe = fields.Integer(
         string="Jumlah Koin Dipindai", default=200,
         config_parameter="v_binance.strong_universe",

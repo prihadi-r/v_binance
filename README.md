@@ -32,7 +32,7 @@ naik dan 50 koin turun, diurutkan dari persentase perubahan harga.
 - [Indikator](#indikator)
 - [Timeframe](#timeframe)
 - [Peringkat tren 7 hari](#peringkat-tren-7-hari)
-- [Sinyal kuat 6H/1D/1W](#sinyal-kuat-6h1d1w)
+- [Sinyal kuat 1D + 4H](#sinyal-kuat-1d--4h)
 - [Dashboard 15M](#dashboard-15m)
 - [Notifikasi Telegram](#notifikasi-telegram)
 - [Arsitektur](#arsitektur)
@@ -76,8 +76,9 @@ Analisis lengkap beserta angka pengukurannya ada di [`REVIEW.md`](REVIEW.md).
   token saham/ETF.
 - **Persentase pada nama koin** di semua grafik (`EULUSDT +63.10%`), bukan hanya di tooltip.
 - **Dashboard 6 widget**: dua grafik tren, dua tabel peringkat, MACD Top 5, dan riwayat scan.
-- **Dashboard Sinyal Kuat**: 5 uptrend + 5 downtrend, wajib sepakat di **6H, 1D, dan 1W**,
-  plus **3 candle harian searah** (`G,G,G` / `R,R,R`).
+- **Dashboard Sinyal Kuat**: 5 uptrend + 5 downtrend dari **sinyal kuat 1D** —
+  **3 candle harian searah** (`G,G,G` / `R,R,R`) yang dikonfirmasi **4H**
+  (mode lama: konfluensi 6H/1D/1W).
 - **Dashboard 15M**: 5 bullish + 5 bearish dari candle 15M terakhir; candle pemicu harus
   searah (hijau/merah), dan snapshot diganti begitu candle baru close.
 - **Aset perpetual**: universe menggabungkan spot dan futures (522 kontrak USDT); bearish
@@ -135,21 +136,24 @@ perubahan (%) = (close terakhir / close 7 candle harian sebelumnya − 1) × 100
 
 ![Peringkat tren 7 hari](screenshots/tren-7-hari.png)
 
-## Sinyal kuat 6H/1D/1W
+## Sinyal kuat 1D + 4H
 
-Sebuah koin hanya tampil bila **ketiga timeframe** memenuhi seluruh syarat:
+Aturan bawaan (`v_binance.strong_mode = 1d4h`) adalah **sinyal kuat 1D**:
+tiga candle harian searah, dikonfirmasi timeframe 4H.
 
 | Syarat | Uptrend | Downtrend |
 |---|---|---|
-| ADX | menembus 20 dari bawah **atau** ≥ 20 pada 3 bar terakhir | sama |
-| DI | `+DI > −DI` | `+DI < −DI` |
-| MACD | `MACD > signal` (histogram hijau) | `MACD < signal` (histogram merah) |
-| Candle harian | **`G,G,G`** (3 hari hijau) | **`R,R,R`** (3 hari merah) |
+| 3 candle harian | **`G,G,G`** (3 hari hijau) | **`R,R,R`** (3 hari merah) |
+| DI 4H | `+DI > −DI` | `+DI < −DI` |
+| MACD 4H | histogram > 0 | histogram < 0 |
 | Pasar | spot atau perpetual | **hanya perpetual** |
+| Peringkat | ADX 4H tertinggi | sama |
 | Masa berlaku | 12 jam (`strong_max_age_hours`) | sama |
 
-Tiga tingkat ketat bisa dipilih lewat `v_binance.strong_mode`: `strict` (semua TF),
-`entry` (1D penuh + 6H/1W searah), dan `loose` (DI + ADX 1D + MACD sisi).
+ADX/DI/histogram **1D** hanya ditampilkan sebagai kolom opsional, bukan syarat.
+Mode lama berbasis konfluensi 6H/1D/1W masih bisa dipilih lewat
+`v_binance.strong_mode`: `entry` (1D penuh + 6H/1W searah), `strict` (semua TF),
+`trend`, dan `loose`.
 
 ![Dashboard Sinyal Kuat](screenshots/sinyal-kuat.png)
 
@@ -301,7 +305,7 @@ grafik terisi.
 | Menu | Fungsi |
 |------|--------|
 | **Dashboard** | Tren Naik (Top 10), Tren Turun (Top 10, perpetual), Peringkat 50 Naik, Peringkat 50 Turun, MACD % Top 5 (1D), Scan Terakhir |
-| **Dashboard Sinyal Kuat** | 5 uptrend + 5 downtrend dari konfluensi 6H/1D/1W |
+| **Dashboard Sinyal Kuat** | 5 uptrend + 5 downtrend dari 3 candle harian searah + konfirmasi 4H |
 | **Dashboard 15M** | 5 bullish + 5 bearish dari candle 15M terakhir, diperbarui tiap menit |
 | **Sinyal** | Daftar `matched`, bisa dialihkan ke graph/pivot/list |
 | **Analisis** | MACD % Top 5, Tren 7 Hari Naik/Turun, Peringkat Tren, Nilai MACD % per Simbol, Semua Sinyal Kuat, Semua Sinyal 15M |
@@ -330,7 +334,7 @@ Alur singkat:
 | `v_binance.trend_min_turnover` | `1000000` | Turnover 24 jam minimum agar koin masuk peringkat tren |
 | `v_binance.trend_top` | `50` | Jumlah koin per sisi (naik & turun) |
 | `v_binance.stock_bases` | (cache) | Daftar token saham/ETF dari tag `bStocks`, diperbarui tiap 7 hari |
-| `v_binance.strong_mode` | `entry` | `entry` (1D penuh + 6H/1W searah), `trend`, atau `loose` |
+| `v_binance.strong_mode` | `1d4h` | `1d4h` (3 candle harian searah + konfirmasi 4H), atau mode lama `entry`/`trend`/`loose` |
 | `v_binance.strong_universe` | `200` | Jumlah koin yang dipindai untuk sinyal kuat |
 | `v_binance.strong_min_turnover` | `1000000` | Turnover 24 jam minimum kandidat sinyal kuat |
 | `v_binance.strong_max_age_hours` | `12` | Umur maksimum sinyal kuat sebelum dicabut |

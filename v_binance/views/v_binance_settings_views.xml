@@ -9,7 +9,7 @@
                 <app name="v_binance" string="Binance">
                     <block title="Sinyal Tren Kuat" name="strong">
                         <setting id="strong_mode" string="Mode seleksi"
-                                 help="Ketat: entry. Sedang: trend. Longgar: loose.">
+                                 help="Bawaan: sinyal kuat 1D (3 candle harian searah + konfirmasi 4H). Mode lama: entry/trend/loose.">
                             <field name="v_binance_strong_mode"/>
                         </setting>
                         <setting id="strong_scope" string="Cakupan pemindaian">
