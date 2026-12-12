@@ -11,8 +11,8 @@ Struktur: judul → badge → deskripsi singkat → gambar → daftar isi → is
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-15-4169E1?logo=postgresql&logoColor=white)](https://www.postgresql.org)
 [![License](https://img.shields.io/badge/License-LGPL--3-blue.svg)](LICENSE)
-[![Tests](https://img.shields.io/badge/tests-43%20passed-brightgreen)](#pengujian)
-[![15M](https://img.shields.io/badge/sinyal-15M%20%2B%206H%2F1D%2F1W-blueviolet)](#dashboard-15m)
+[![Tests](https://img.shields.io/badge/tests-48-brightgreen)](#pengujian)
+[![Sinyal](https://img.shields.io/badge/sinyal-15M%20%2B%201D%2F4H-blueviolet)](#fitur)
 [![Telegram](https://img.shields.io/badge/notifikasi-Telegram-26A5E4?logo=telegram&logoColor=white)](#notifikasi-telegram)
 [![Indicators](https://img.shields.io/badge/indikator-MACD%20%2B%20DMI-informational)](#indikator)
 [![Trend](https://img.shields.io/badge/tren-50%20naik%20%2F%2050%20turun-important)](#peringkat-tren-7-hari)
@@ -20,6 +20,8 @@ Struktur: judul → badge → deskripsi singkat → gambar → daftar isi → is
 Pemindai pasar Binance untuk timeframe **15M, 6H, 1D, 1W, 1M** yang menyimpan hasilnya di
 Odoo 18, menampilkannya sebagai dashboard, dan memberi **peringkat tren 7 hari** — 50 koin
 naik dan 50 koin turun, diurutkan dari persentase perubahan harga.
+
+> **Rilis terbaru:** [v18.2.10.3.0 — Sinyal kuat 1D + konfirmasi 4H](https://github.com/prihadi-r/v_binance/releases/tag/v18.2.10.3.0)
 
 ![Dashboard Binance di Odoo](screenshots/dashboard.png)
 
@@ -87,12 +89,13 @@ Analisis lengkap beserta angka pengukurannya ada di [`REVIEW.md`](REVIEW.md).
   `RWUSDUSDT`) tidak masuk universe, karena ADX/DI-nya hanya derau.
 - **Notifikasi Telegram**: satu pesan berisi kelompok BULLISH dan BEARISH, tiap kelompok
   diurutkan menurut persentase perubahan candle.
-- **Kedaluwarsa sinyal**: sinyal 6H gugur setelah 12 jam; sinyal 15M dikosongkan pada candle
-  baru yang tidak memenuhi aturan (60 menit hanya pengaman bila cron berhenti).
+- **Kedaluwarsa sinyal**: sinyal kuat gugur setelah 12 jam (basis candle 4H); sinyal 15M
+  dikosongkan pada candle baru yang tidak memenuhi aturan (60 menit hanya pengaman bila
+  cron berhenti).
 - **Cron 15 menit** yang idempoten; satu candle hanya dipindai sekali per timeframe.
 - **Backfill sampai tanggal tertentu** (default kemarin) untuk mengisi deret waktu.
 - **Tanpa dependensi tambahan** — indikator ditulis murni Python; tidak butuh pandas/numpy.
-- **43 test otomatis** yang berjalan tanpa jaringan.
+- **48 test otomatis** yang berjalan tanpa jaringan (5 di antaranya untuk aturan 1D+4H).
 
 ## Indikator
 
@@ -115,6 +118,7 @@ Implementasi di [`models/indicators.py`](v_binance/models/indicators.py). Nilai 
 | 1M | `1M` | 1000 | 100 | 35.0 | mati | 2 bar |
 
 > `1M` (huruf besar) = bulan, `1m` = menit. Salah huruf akan menarik candle menit tanpa error.
+> Timeframe **4H** tidak perlu record sendiri — dipakai langsung oleh pemindai sinyal kuat 1D.
 
 ![Konfigurasi timeframe](screenshots/timeframe.png)
 
@@ -155,7 +159,7 @@ Mode lama berbasis konfluensi 6H/1D/1W masih bisa dipilih lewat
 `v_binance.strong_mode`: `entry` (1D penuh + 6H/1W searah), `strict` (semua TF),
 `trend`, dan `loose`.
 
-![Dashboard Sinyal Kuat](screenshots/sinyal-kuat.png)
+![Dashboard Sinyal Kuat (tampilan lama; kolom kini Candle 4H / ADX 4H)](screenshots/sinyal-kuat.png)
 
 ## Dashboard 15M
 
@@ -249,7 +253,7 @@ sehingga bisa diuji tanpa database. Lapisan ORM hanya menyimpan hasil.
 │   ├── security/               # grup User/Manager + ACL
 │   ├── migrations/             # pembersihan record usang saat upgrade
 │   ├── wizard/                 # backfill (dengan batas tanggal)
-│   ├── tests/                  # 29 test tanpa jaringan
+│   ├── tests/                  # 48 test tanpa jaringan
 │   └── README.md               # dokumentasi modul
 ├── screenshots/                # tangkapan layar dashboard, tren, sinyal, timeframe
 ├── docs/                       # catatan rilis per versi
@@ -267,13 +271,13 @@ Binance market data bersifat publik.
 > **Versi modul harus sama dengan serie server.** Dua hal diperiksa Odoo:
 >
 > 1. **Serie** (dua angka pertama) harus sama: server 18.2 hanya menerima `18.2.*`.
-> 2. **Jumlah angka setelah serie maksimal tiga**: `18.2.10.2.0` valid
->    (serie + `10.1.0`), sedangkan `18.3.2.0.0` tidak valid untuk server 18.2.
+> 2. **Jumlah angka setelah serie maksimal tiga**: `18.2.10.3.0` valid
+>    (serie + `10.3.0`), sedangkan `18.3.2.0.0` tidak valid untuk server 18.2.
 >
 > Pelanggaran aturan ini membuat Odoo menolak manifest dengan
 > `ValueError: Module v_binance: invalid manifest`; modul tidak pernah dimuat
 > dan aplikasi Binance hilang. Versi yang dipakai di repositori ini adalah
-> **`18.2.10.2.0`** untuk server **18.2** (mesin lokal: `18.2alpha1`). Lihat
+> **`18.2.10.3.0`** untuk server **18.2** (mesin lokal: `18.2alpha1`). Lihat
 > `odoo-bin --version` untuk memastikan serie server. `install_v_binance.sh`
 > menyesuaikan prefix serie otomatis saat menyalin modul.
 
@@ -357,9 +361,10 @@ Parameter timeframe (ambang, `min_bars`, jumlah simbol, buffer) ada di record
 odoo -d NAMA_DB -i v_binance --test-enable --test-tags /v_binance --stop-after-init
 ```
 
-**43 test** tanpa jaringan: nilai karakterisasi EMA/RMA/MACD/DMI, sifat arah DMI, batas kalender
+**48 test** tanpa jaringan: nilai karakterisasi EMA/RMA/MACD/DMI, sifat arah DMI, batas kalender
 candle (termasuk pergantian tahun), filter universe, aturan `matched`, alur simpan scan,
-idempotensi, backfill, penyusunan dashboard, dan peringkat tren (termasuk pembuangan token saham).
+idempotensi, backfill, penyusunan dashboard, peringkat tren (termasuk pembuangan token saham),
+serta 5 test baru `TestRankStrong1D` untuk aturan 3 candle harian + konfirmasi 4H.
 
 Skrip CLI bisa diuji tanpa Odoo:
 
@@ -399,8 +404,8 @@ langsung ke `data-api.binance.vision`:
 - **Bukan sinyal trading**: filter ini menandai "regime tanpa tren yang baru berbalik"
   (pre-breakout). Sampel per aset hanya ~100 pada 1D/1W/1M, jadi belum bisa divalidasi
   statistik tanpa backtest pada candle closed.
-- **Cron inline** di worker Odoo: ±3–5 detik per timeframe untuk 20–40 simbol, dan snapshot
-  tren ±15 detik untuk ~150 kandidat.
+- **Cron inline** di worker Odoo: ±3–5 detik per timeframe untuk 20–40 simbol, snapshot
+  tren ±15 detik untuk ~150 kandidat, dan sinyal kuat 1D+4H ±10–20 detik untuk 200 koin.
 - **Cron bisa dipause** bila data harus berhenti di tanggal tertentu (mis. untuk analisis
   historis); lihat **Settings ▸ Technical ▸ Scheduled Actions**.
 - **Tanpa multi-company rule** — data bersifat global untuk satu database.
@@ -426,6 +431,8 @@ Dirilis di bawah [GNU LGPL-3.0](LICENSE) — teks lengkap ada di [`LICENSE`](LIC
 Untuk merilis versi baru, gunakan tag yang mengikuti versi modul:
 
 ```bash
-git tag -a v18.2.10.2.0 -m "v_binance 18.2.10.2.0"
-git push origin v18.2.10.2.0
+git tag -a v18.2.10.3.0 -m "v_binance 18.2.10.3.0"
+git push origin v18.2.10.3.0
+gh release create v18.2.10.3.0 v_binance-18.2.10.3.0.zip \
+  --title "v18.2.10.3.0 — Sinyal kuat 1D + konfirmasi 4H"
 ```
