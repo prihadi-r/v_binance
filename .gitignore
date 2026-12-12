@@ -16,3 +16,6 @@ __pycache__/
 *.zip
 .known_hosts
 github_key.pub
+
+# salinan uji lokal
+.verify/

@@ -220,7 +220,7 @@ Modul ${MODULE} ${ACTION_DESC} di database ${DB}.
 Langkah berikutnya di UI Odoo:
   1. Muat ulang halaman, buka app "Binance".
   2. Konfigurasi ▸ Timeframe — periksa ambang 6H/1D/1W/1M.
-  3. Klik "Backfill" pada salah satu timeframe (mis. 30 candle) agar grafik terisi.
+  3. Konfigurasi ▸ Backfill — pilih timeframe dan jumlah candle (mis. 30) agar grafik terisi.
   4. Cron berjalan tiap menit dan otomatis memindai candle yang baru close.
 
 Catatan: setiap kali kode model berubah, jalankan skrip ini dengan --upgrade

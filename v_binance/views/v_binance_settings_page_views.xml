@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Halaman pengaturan mandiri: form Odoo biasa, tidak memakai
+         mekanisme res.config.settings yang bermasalah di Odoo 18.2. -->
+    <record id="view_v_binance_settings_form" model="ir.ui.view">
+        <field name="name">v_binance.settings.form</field>
+        <field name="model">v_binance.settings</field>
+        <field name="arch" type="xml">
+            <form string="Pengaturan Binance">
+                <sheet>
+                    <group string="Sinyal Tren Kuat">
+                        <field name="v_binance_strong_mode"/>
+                        <field name="v_binance_strong_universe"/>
+                        <field name="v_binance_strong_min_turnover"/>
+                        <field name="v_binance_strong_top"/>
+                    </group>
+                    <group string="Peringkat Tren 7 Hari">
+                        <field name="v_binance_trend_min_turnover"/>
+                    </group>
+                    <group string="Notifikasi Telegram">
+                        <field name="v_binance_telegram_enabled"/>
+                        <field name="v_binance_telegram_token" password="True"
+                               placeholder="123456:ABC..."/>
+                        <field name="v_binance_telegram_chat_id"/>
+                        <field name="v_binance_telegram_api"/>
+                    </group>
+                    <group string="Koneksi Binance">
+                        <field name="v_binance_base_url"
+                               placeholder="https://data-api.binance.vision"/>
+                        <field name="v_binance_timeout"/>
+                    </group>
+                </sheet>
+                <footer>
+                    <button name="action_save" type="object" string="Simpan"
+                            class="btn-primary"/>
+                    <button name="action_test_telegram" type="object" string="Uji Telegram"
+                            class="btn-secondary"/>
+                    <button name="action_refresh_strong" type="object" string="Hitung Ulang"
+                            class="btn-secondary"/>
+                    <button string="Batal" special="cancel" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_v_binance_settings" model="ir.actions.act_window">
+        <field name="name">Pengaturan Binance</field>
+        <field name="res_model">v_binance.settings</field>
+        <field name="view_mode">form</field>
+        <field name="view_id" ref="view_v_binance_settings_form"/>
+        <field name="target">new</field>
+    </record>
+</odoo>

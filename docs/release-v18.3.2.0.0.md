@@ -4,7 +4,7 @@
 > String itu bukan versi yang sah untuk Odoo 18.2: serie server adalah `18.2`
 > dan setelah serie hanya boleh ada maksimal tiga angka. Odoo karena itu
 > menolak manifest (`invalid manifest`) dan modul tidak dimuat. Versi yang
-> benar untuk server 18.2 adalah **`18.2.10.1.0`** (melanjutkan `18.2.9.0.0`).
+> benar untuk server 18.2 adalah **`18.2.10.2.0`** (melanjutkan `18.2.9.0.0`).
 > `install_v_binance.sh` sekarang menyesuaikan prefix serie otomatis dan
 > berhenti dengan pesan jelas bila bentuk versinya tidak bisa dipakai.
 
@@ -58,6 +58,14 @@ futures, dan mengirim sinyal baru ke Telegram.
 - Stablecoin dan aset berentang 24 jam < 0,1% (mis. `RWUSDUSDT` dengan ADX 91)
   dikeluarkan dari universe; ADX pada harga yang dipatok hanya derau.
 
+## Perbaikan UI
+
+- Menu **Konfigurasi ▸ Backfill** ditambahkan. Sebelumnya tombol Backfill hanya
+  ada di header form Timeframe, sehingga tidak terlihat dari list.
+- **Pengaturan Binance** kini memakai form TransientModel mandiri
+  (`v_binance.settings`), tidak lagi action standalone ke `res.config.settings`
+  yang memicu dialog "Oops" saat dibuka dari menu di Odoo 18.2.
+
 ## Perbaikan lain
 
 - Halaman **Settings ▸ Binance** (mode sinyal kuat, cakupan, Telegram) — `target`
@@ -83,4 +91,4 @@ Setelah terpasang, jalankan **Backfill** sekali, lalu aktifkan Telegram di
 
 > Untuk Odoo 18.0, ubah prefix versi di `__manifest__.py` menjadi `18.0.3.2.0`.
 
-**Changelog penuh:** bandingkan `v18.2.1.9.0...v18.2.10.1.0`
+**Changelog penuh:** bandingkan `v18.2.1.9.0...v18.2.10.2.0`

@@ -263,13 +263,13 @@ Binance market data bersifat publik.
 > **Versi modul harus sama dengan serie server.** Dua hal diperiksa Odoo:
 >
 > 1. **Serie** (dua angka pertama) harus sama: server 18.2 hanya menerima `18.2.*`.
-> 2. **Jumlah angka setelah serie maksimal tiga**: `18.2.10.1.0` valid
+> 2. **Jumlah angka setelah serie maksimal tiga**: `18.2.10.2.0` valid
 >    (serie + `10.1.0`), sedangkan `18.3.2.0.0` tidak valid untuk server 18.2.
 >
 > Pelanggaran aturan ini membuat Odoo menolak manifest dengan
 > `ValueError: Module v_binance: invalid manifest`; modul tidak pernah dimuat
 > dan aplikasi Binance hilang. Versi yang dipakai di repositori ini adalah
-> **`18.2.10.1.0`** untuk server **18.2** (mesin lokal: `18.2alpha1`). Lihat
+> **`18.2.10.2.0`** untuk server **18.2** (mesin lokal: `18.2alpha1`). Lihat
 > `odoo-bin --version` untuk memastikan serie server. `install_v_binance.sh`
 > menyesuaikan prefix serie otomatis saat menyalin modul.
 
@@ -307,7 +307,8 @@ grafik terisi.
 | **Analisis** | MACD % Top 5, Tren 7 Hari Naik/Turun, Peringkat Tren, Nilai MACD % per Simbol, Semua Sinyal Kuat, Semua Sinyal 15M |
 | **Scan** | Riwayat per candle, sumber (cron/manual/backfill), tombol **Scan Ulang** |
 | **Simbol** | Master simbol, harga terakhir, perubahan 7 hari, jumlah sinyal |
-| **Konfigurasi ▸ Timeframe** | Ambang per TF, **Scan Sekarang**, **Backfill** |
+| **Konfigurasi ▸ Timeframe** | Ambang per TF, **Scan Sekarang**, **Backfill** (dari form) |
+| **Konfigurasi ▸ Backfill** | Wizard backfill: pilih timeframe, jumlah candle, dan tanggal akhir |
 | **Konfigurasi ▸ Pengaturan Binance** | Mode sinyal kuat, cakupan pemindaian, Telegram (token, chat id, uji kirim) |
 
 ![Sinyal per simbol](screenshots/sinyal.png)
@@ -315,7 +316,8 @@ grafik terisi.
 Alur singkat:
 
 1. Buka **Binance ▸ Konfigurasi ▸ Timeframe**, periksa ambang tiap TF.
-2. Klik **Backfill**, isi jumlah candle dan **data sampai tanggal** (default kemarin).
+2. Buka **Binance ▸ Konfigurasi ▸ Backfill**, pilih timeframe, jumlah candle, dan
+   **data sampai tanggal** (default kemarin).
 3. Cron berjalan tiap 15 menit; hanya candle yang sudah close yang ditambahkan.
 4. Ubah ambang kapan saja, lalu **Scan Ulang** pada candle terakhir untuk melihat efeknya.
 
@@ -420,6 +422,6 @@ Dirilis di bawah [GNU LGPL-3.0](LICENSE) — teks lengkap ada di [`LICENSE`](LIC
 Untuk merilis versi baru, gunakan tag yang mengikuti versi modul:
 
 ```bash
-git tag -a v18.2.10.1.0 -m "v_binance 18.2.10.1.0"
-git push origin v18.2.10.1.0
+git tag -a v18.2.10.2.0 -m "v_binance 18.2.10.2.0"
+git push origin v18.2.10.2.0
 ```

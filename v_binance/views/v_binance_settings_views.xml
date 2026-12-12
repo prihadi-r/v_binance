@@ -67,12 +67,6 @@
         </field>
     </record>
 
-    <record id="action_v_binance_settings" model="ir.actions.act_window">
-        <field name="name">Pengaturan Binance</field>
-        <field name="res_model">res.config.settings</field>
-        <field name="view_mode">form</field>
-    </record>
-
     <menuitem id="menu_v_binance_settings" name="Pengaturan Binance"
               parent="menu_v_binance_config" sequence="5"
               action="action_v_binance_settings"/>

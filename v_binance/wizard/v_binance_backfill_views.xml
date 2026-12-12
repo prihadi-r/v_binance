@@ -19,4 +19,15 @@
             </form>
         </field>
     </record>
+
+    <record id="action_v_binance_backfill_wizard" model="ir.actions.act_window">
+        <field name="name">Backfill Riwayat</field>
+        <field name="res_model">v_binance.backfill.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+
+    <menuitem id="menu_v_binance_backfill" name="Backfill"
+              parent="menu_v_binance_config" sequence="15"
+              action="action_v_binance_backfill_wizard"/>
 </odoo>

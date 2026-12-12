@@ -13,3 +13,4 @@ from . import telegram
 from . import dashboard
 from . import backfill_wizard
 from . import settings
+from . import settings_page
