@@ -80,6 +80,7 @@ class TestUniverse(TransactionCase):
             {"symbol": "EURUSDT", "quoteVolume": "600", "lastPrice": "1.1"},
             {"symbol": "USDTUSDT", "quoteVolume": "500", "lastPrice": "1"},
             {"symbol": "ETHUSDT", "quoteVolume": "400", "lastPrice": "1600"},
+            {"symbol": "RWUSDUSDT", "quoteVolume": "750", "lastPrice": "1"},
             {"symbol": "BTCEUR", "quoteVolume": "300", "lastPrice": "50000"},
         ]
         result = scanner.select_universe(tickers, 10)
@@ -146,3 +147,46 @@ class TestCandles(TransactionCase):
         result = scanner.evaluate_at(series, cfg, -1)
         expected = 100.0 * result["macd"] / result["close"]
         self.assertAlmostEqual(result["macd_pct"], expected, places=10)
+
+
+def _fast_row(symbol, change=1.0, hist=1.0, perp=True, direction="up"):
+    up = direction == "up"
+    return {
+        "symbol": symbol,
+        "adx": 30.0,
+        "adx_ok": True,
+        "plus_di": 30.0 if up else 10.0,
+        "minus_di": 10.0 if up else 30.0,
+        "hist": hist,
+        "change_pct": change,
+        "is_perpetual": perp,
+    }
+
+
+@tagged("post_install", "-at_install")
+class TestFastPick(TransactionCase):
+    def test_bullish_requires_green_candle(self):
+        rows = [_fast_row("GREEN", change=1.0), _fast_row("RED", change=-1.0)]
+        self.assertEqual([r["symbol"] for r in scanner.pick_fast(rows, "up")], ["GREEN"])
+
+    def test_bearish_requires_red_candle_and_perpetual(self):
+        rows = [
+            _fast_row("REDPERP", change=-1.0, hist=-1.0, perp=True, direction="down"),
+            _fast_row("GREENPERP", change=1.0, hist=-1.0, perp=True, direction="down"),
+            _fast_row("REDSPOT", change=-1.0, hist=-1.0, perp=False, direction="down"),
+        ]
+        self.assertEqual([r["symbol"] for r in scanner.pick_fast(rows, "down")], ["REDPERP"])
+
+
+@tagged("post_install", "-at_install")
+class TestLowVolatility(TransactionCase):
+    def test_pegged_range_is_detected(self):
+        # RWUSDUSDT: 1.0000-1.0002, ADX 91 hanya derau.
+        self.assertTrue(scanner.is_low_volatility({
+            "symbol": "RWUSDUSDT", "highPrice": "1.0002",
+            "lowPrice": "1.0000", "lastPrice": "1.0001"}))
+        self.assertFalse(scanner.is_low_volatility({
+            "symbol": "BTCUSDT", "highPrice": "62000",
+            "lowPrice": "60000", "lastPrice": "61000"}))
+        # field tidak lengkap -> jangan buang simbol
+        self.assertFalse(scanner.is_low_volatility({"symbol": "XUSDT"}))

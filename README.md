@@ -11,15 +11,15 @@ Struktur: judul → badge → deskripsi singkat → gambar → daftar isi → is
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-15-4169E1?logo=postgresql&logoColor=white)](https://www.postgresql.org)
 [![License](https://img.shields.io/badge/License-LGPL--3-blue.svg)](LICENSE)
-[![Tests](https://img.shields.io/badge/tests-37%20passed-brightgreen)](#pengujian)
+[![Tests](https://img.shields.io/badge/tests-43%20passed-brightgreen)](#pengujian)
 [![15M](https://img.shields.io/badge/sinyal-15M%20%2B%206H%2F1D%2F1W-blueviolet)](#dashboard-15m)
 [![Telegram](https://img.shields.io/badge/notifikasi-Telegram-26A5E4?logo=telegram&logoColor=white)](#notifikasi-telegram)
 [![Indicators](https://img.shields.io/badge/indikator-MACD%20%2B%20DMI-informational)](#indikator)
 [![Trend](https://img.shields.io/badge/tren-50%20naik%20%2F%2050%20turun-important)](#peringkat-tren-7-hari)
 
-Pemindai pasar Binance untuk timeframe **6H, 1D, 1W, 1M** yang menyimpan hasilnya di Odoo 18,
-menampilkannya sebagai dashboard, dan memberi **peringkat tren 7 hari** — 50 koin naik dan
-50 koin turun, diurutkan dari persentase perubahan harga.
+Pemindai pasar Binance untuk timeframe **15M, 6H, 1D, 1W, 1M** yang menyimpan hasilnya di
+Odoo 18, menampilkannya sebagai dashboard, dan memberi **peringkat tren 7 hari** — 50 koin
+naik dan 50 koin turun, diurutkan dari persentase perubahan harga.
 
 ![Dashboard Binance di Odoo](screenshots/dashboard.png)
 
@@ -78,18 +78,20 @@ Analisis lengkap beserta angka pengukurannya ada di [`REVIEW.md`](REVIEW.md).
 - **Dashboard 6 widget**: dua grafik tren, dua tabel peringkat, MACD Top 5, dan riwayat scan.
 - **Dashboard Sinyal Kuat**: 5 uptrend + 5 downtrend, wajib sepakat di **6H, 1D, dan 1W**,
   plus **3 candle harian searah** (`G,G,G` / `R,R,R`).
-- **Dashboard 15M**: 5 bullish + 5 bearish dari candle 15M terakhir, dihitung **tiap menit**
-  sehingga sinyal muncul maksimal satu menit setelah candle close.
+- **Dashboard 15M**: 5 bullish + 5 bearish dari candle 15M terakhir; candle pemicu harus
+  searah (hijau/merah), dan snapshot diganti begitu candle baru close.
 - **Aset perpetual**: universe menggabungkan spot dan futures (522 kontrak USDT); bearish
   hanya untuk koin yang punya pasar perpetual.
+- **Bukan aset dipatok**: stablecoin dan pasangan dengan rentang 24 jam < 0,1% (mis.
+  `RWUSDUSDT`) tidak masuk universe, karena ADX/DI-nya hanya derau.
 - **Notifikasi Telegram**: satu pesan berisi kelompok BULLISH dan BEARISH, tiap kelompok
   diurutkan menurut persentase perubahan candle.
-- **Kedaluwarsa sinyal**: sinyal 6H gugur setelah 12 jam, sinyal 15M setelah 60 menit, jadi
-  dashboard tidak pernah menampilkan sinyal basi.
+- **Kedaluwarsa sinyal**: sinyal 6H gugur setelah 12 jam; sinyal 15M dikosongkan pada candle
+  baru yang tidak memenuhi aturan (60 menit hanya pengaman bila cron berhenti).
 - **Cron 15 menit** yang idempoten; satu candle hanya dipindai sekali per timeframe.
 - **Backfill sampai tanggal tertentu** (default kemarin) untuk mengisi deret waktu.
 - **Tanpa dependensi tambahan** — indikator ditulis murni Python; tidak butuh pandas/numpy.
-- **37 test otomatis** yang berjalan tanpa jaringan.
+- **43 test otomatis** yang berjalan tanpa jaringan.
 
 ## Indikator
 
@@ -153,13 +155,20 @@ Tiga tingkat ketat bisa dipilih lewat `v_binance.strong_mode`: `strict` (semua T
 
 ## Dashboard 15M
 
-Aturan DMI/MACD yang sama, tetapi dievaluasi pada **candle 15M terakhir** untuk satu
-timeframe saja — tanpa syarat konfluensi.
+Aturan DMI/MACD yang sama, tetapi dievaluasi pada **candle 15M terakhir yang sudah
+close** untuk satu timeframe saja — tanpa syarat konfluensi.
 
-- Cron berjalan **tiap menit**; pemindaian hanya dilakukan bila ada candle 15M baru,
+- **Candle pemicu harus searah**: hijau (`close > open`) untuk bullish, merah
+  (`close < open`) untuk bearish. Tanpa syarat ini, DI/MACD yang tertinggal bisa
+  memberi label "bullish" pada candle merah yang sedang turun.
+- Cron berjalan **tiap menit**; pemindaian hanya dilakukan sekali per candle 15M,
   sehingga sinyal muncul ≤ 1 menit setelah candle close.
+- Saat candle baru close dan tidak ada kandidat, **snapshot lama langsung
+  dikosongkan** — bukan dipertahankan sampai 60 menit. `fast_max_age_minutes`
+  tetap menjadi pengaman bila cron berhenti.
 - Peringkat memakai ADX tertinggi, maksimal 5 per arah.
-- Sinyal lebih tua dari 60 menit otomatis dicabut (`fast_max_age_minutes`).
+- Aset yang praktis dipatok (rentang 24 jam < 0,1%, mis. `RWUSDUSDT`) dan
+  stablecoin tidak masuk universe sinyal.
 
 ![Dashboard 15M](screenshots/dashboard-15m.png)
 
@@ -251,10 +260,18 @@ sehingga bisa diuji tanpa database. Lapisan ORM hanya menyimpan hasil.
 Prasyarat: Odoo 18 dan modul `board` (ikut terpasang sebagai dependensi). Tidak perlu API key —
 Binance market data bersifat publik.
 
-> **Versi modul harus sama dengan serie server.** Odoo menolak modul yang prefix versinya
-> berbeda: `18.0.x` hanya untuk 18.0, `18.2.x` hanya untuk 18.2. Kalau modul muncul sebagai
-> *uninstallable*, hampir selalu ini sebabnya. Ubah angka `18.x` pertama di
-> `v_binance/__manifest__.py` sesuai `odoo-bin --version`.
+> **Versi modul harus sama dengan serie server.** Dua hal diperiksa Odoo:
+>
+> 1. **Serie** (dua angka pertama) harus sama: server 18.2 hanya menerima `18.2.*`.
+> 2. **Jumlah angka setelah serie maksimal tiga**: `18.2.10.1.0` valid
+>    (serie + `10.1.0`), sedangkan `18.3.2.0.0` tidak valid untuk server 18.2.
+>
+> Pelanggaran aturan ini membuat Odoo menolak manifest dengan
+> `ValueError: Module v_binance: invalid manifest`; modul tidak pernah dimuat
+> dan aplikasi Binance hilang. Versi yang dipakai di repositori ini adalah
+> **`18.2.10.1.0`** untuk server **18.2** (mesin lokal: `18.2alpha1`). Lihat
+> `odoo-bin --version` untuk memastikan serie server. `install_v_binance.sh`
+> menyesuaikan prefix serie otomatis saat menyalin modul.
 
 ```bash
 # 1. salin modul ke salah satu direktori di addons_path
@@ -271,8 +288,13 @@ sudo -u odoo /usr/bin/odoo -c /etc/odoo/odoo.conf -d NAMA_DB -i v_binance --stop
 sudo systemctl start odoo
 ```
 
-Atau `./install_v_binance.sh NAMA_DB` (deteksi service/config/addons_path otomatis;
-`--dry-run` untuk melihat rencananya). Setelah terpasang, jalankan **Backfill** agar grafik terisi.
+Atau `./install_v_binance.sh NAMA_DB` — tanpa opsi ini modul **dipasang bila belum ada
+dan diperbarui bila sudah ada** (Odoo hanya memasang state `uninstalled` untuk `-i` dan
+hanya memperbarui yang `installed` untuk `-u`). Skrip mendeteksi service/config/addons_path,
+menyesuaikan serie versi manifest, dan memakai `sudo` untuk menulis ke `/opt/odoo18/addons`
+bila direktori itu tidak bisa diakses user biasa. `--dry-run` untuk melihat rencananya,
+`--upgrade` bila hanya ingin memperbarui. Setelah terpasang, jalankan **Backfill** agar
+grafik terisi.
 
 ## Pemakaian
 
@@ -329,7 +351,7 @@ Parameter timeframe (ambang, `min_bars`, jumlah simbol, buffer) ada di record
 odoo -d NAMA_DB -i v_binance --test-enable --test-tags /v_binance --stop-after-init
 ```
 
-**37 test** tanpa jaringan: nilai karakterisasi EMA/RMA/MACD/DMI, sifat arah DMI, batas kalender
+**43 test** tanpa jaringan: nilai karakterisasi EMA/RMA/MACD/DMI, sifat arah DMI, batas kalender
 candle (termasuk pergantian tahun), filter universe, aturan `matched`, alur simpan scan,
 idempotensi, backfill, penyusunan dashboard, dan peringkat tren (termasuk pembuangan token saham).
 
@@ -398,6 +420,6 @@ Dirilis di bawah [GNU LGPL-3.0](LICENSE) — teks lengkap ada di [`LICENSE`](LIC
 Untuk merilis versi baru, gunakan tag yang mengikuti versi modul:
 
 ```bash
-git tag -a v18.3.2.0.0 -m "v_binance 18.3.2.0.0"
-git push origin v18.3.2.0.0
+git tag -a v18.2.10.1.0 -m "v_binance 18.2.10.1.0"
+git push origin v18.2.10.1.0
 ```

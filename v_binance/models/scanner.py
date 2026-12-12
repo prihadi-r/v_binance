@@ -25,8 +25,13 @@ QUOTE_ASSET = "USDT"
 EXCLUDED_BASES = frozenset({
     "USDC", "FDUSD", "TUSD", "BUSD", "DAI", "USDP", "AEUR", "EUR", "GBP",
     "USD1", "RLUSD", "USDE", "USDS", "PYUSD", "XUSD", "USDQ", "BFUSD",
-    "WBTC", "XAUT", "PAXG", "BUIDL", "FDUSD",
+    "WBTC", "XAUT", "PAXG", "BUIDL", "FDUSD", "RWUSD",
 })
+
+# Aset yang rentang 24 jam-nya di bawah 0.1% praktis dipatok (stablecoin).
+# ADX/DI-nya jadi derau: RWUSDUSDT sempat muncul sebagai "bullish ADX 91"
+# padahal harganya hanya bergerak 1.0000-1.0002.
+MIN_24H_RANGE_PCT = 0.1
 
 # Default mengikuti hasil kalibrasi di REVIEW.md:
 # |MACD%| p50 terukur: 6h 0.95, 1d 2.65, 1w 7.9, 1M 12.9 -> batas ~3x p50
@@ -115,6 +120,24 @@ def is_tradable(symbol: str, quote: str = QUOTE_ASSET) -> bool:
         return False
     # hindari pasangan aneh seperti "USDTUSDT"
     return base != quote
+
+
+def is_low_volatility(ticker: dict,
+                      min_range_pct: float = MIN_24H_RANGE_PCT) -> bool:
+    """True bila rentang high-low 24 jam hampir nol (aset dipatok).
+
+    Data high/low yang tidak lengkap tidak dianggap low-volatility supaya
+    simbol normal tidak ikut terbuang saat API mengirim field sebagian.
+    """
+    try:
+        high = float(ticker.get("highPrice") or 0.0)
+        low = float(ticker.get("lowPrice") or 0.0)
+        last = float(ticker.get("lastPrice") or 0.0)
+    except (TypeError, ValueError):
+        return False
+    if high <= 0 or low <= 0 or last <= 0 or high < low:
+        return False
+    return (high - low) / last * 100.0 < min_range_pct
 
 
 def select_universe(tickers: Iterable[dict], top_n: int,
@@ -434,6 +457,8 @@ def trend_snapshot(client: BinanceClient, end_date, min_turnover: float = 1_000_
             continue
         if symbol[:-len(QUOTE_ASSET)] in excluded_bases:
             continue
+        if is_low_volatility(ticker):
+            continue
         try:
             volume = float(ticker.get("quoteVolume") or 0.0)
         except (TypeError, ValueError):
@@ -473,10 +498,15 @@ def trend_snapshot(client: BinanceClient, end_date, min_turnover: float = 1_000_
 
     rows.sort(key=lambda r: r["change_pct"], reverse=True)
     gainers = rows[:top_n]
-    pool = rows
+    # Satu simbol tidak boleh muncul di dua sisi: tabel v_binance.trend punya
+    # UNIQUE(date, symbol_id), jadi baris ganda akan menggagalkan snapshot.
+    # "Loser" juga harus benar-benar turun, bukan sekadar sisa daftar.
+    gainer_symbols = {row["symbol"] for row in gainers}
+    pool = [r for r in rows if r["symbol"] not in gainer_symbols]
     if losers_perpetual_only and perpetual_symbols:
-        pool = [r for r in rows if r["is_perpetual"]]
-    losers = sorted(pool, key=lambda r: r["change_pct"])[:top_n]
+        pool = [r for r in pool if r["is_perpetual"]]
+    losers = sorted((r for r in pool if r["change_pct"] < 0),
+                    key=lambda r: r["change_pct"])[:top_n]
 
     for position, row in enumerate(gainers, start=1):
         row.update({"side": "gainer", "rank": position})
@@ -513,6 +543,8 @@ def strong_scan(client: BinanceClient, lookback: int = 5,
             continue
         if symbol[:-len(QUOTE_ASSET)] in excluded_bases:
             continue
+        if is_low_volatility(ticker):
+            continue
         try:
             volume = float(ticker.get("quoteVolume") or 0.0)
         except (TypeError, ValueError):
@@ -527,6 +559,8 @@ def strong_scan(client: BinanceClient, lookback: int = 5,
                 if symbol not in perps or not is_tradable(symbol):
                     continue
                 if symbol[:-len(QUOTE_ASSET)] in excluded_bases:
+                    continue
+                if is_low_volatility(ticker):
                     continue
                 try:
                     volume = float(ticker.get("quoteVolume") or 0.0)
@@ -702,10 +736,12 @@ def fast_scan(client: BinanceClient, interval: str = "15m", lookback: int = 5,
               futures_client: "BinanceClient | None" = None) -> List[dict]:
     """Sinyal bullish/bearish pada candle terakhir satu timeframe (default 15M).
 
-    Syarat (sama dengan sinyal kuat, tanpa konfluensi multi-TF):
+    Syarat:
       * ADX menembus 20 dari bawah ATAU >= 20 pada 3 bar terakhir
       * arah DI sesuai arah sinyal
       * histogram MACD searah (MACD di atas/bawah signal)
+      * candle terakhir yang sudah close harus searah (hijau untuk bull,
+        merah untuk bear) supaya sinyal tidak berlawanan dengan chart.
     """
     from concurrent.futures import ThreadPoolExecutor
 
@@ -714,6 +750,8 @@ def fast_scan(client: BinanceClient, interval: str = "15m", lookback: int = 5,
     for ticker in client.tickers_24h():
         symbol = ticker.get("symbol", "")
         if not is_tradable(symbol) or symbol[:-len(QUOTE_ASSET)] in excluded_bases:
+            continue
+        if is_low_volatility(ticker):
             continue
         try:
             volume = float(ticker.get("quoteVolume") or 0.0)
@@ -729,6 +767,8 @@ def fast_scan(client: BinanceClient, interval: str = "15m", lookback: int = 5,
                 if symbol not in perps or not is_tradable(symbol):
                     continue
                 if symbol[:-len(QUOTE_ASSET)] in excluded_bases:
+                    continue
+                if is_low_volatility(ticker):
                     continue
                 try:
                     volume = float(ticker.get("quoteVolume") or 0.0)
@@ -777,13 +817,21 @@ def fast_scan(client: BinanceClient, interval: str = "15m", lookback: int = 5,
 
 
 def pick_fast(rows: List[dict], direction: str, top: int = 5) -> List[dict]:
-    """Ambil ``top`` sinyal satu arah dari hasil :func:`fast_scan`."""
+    """Ambil ``top`` sinyal satu arah dari hasil :func:`fast_scan`.
+
+    Candle terakhir harus searah: hijau (close > open) untuk bullish, merah
+    (close < open) untuk bearish. Tanpa syarat ini, DI/MACD yang tertinggal
+    bisa memberi "bullish" pada candle merah yang sedang turun.
+    """
     picked = [r for r in rows if r["adx_ok"]]
     if direction == "up":
-        picked = [r for r in picked if r["plus_di"] > r["minus_di"] and r["hist"] > 0]
+        picked = [r for r in picked
+                  if r["plus_di"] > r["minus_di"] and r["hist"] > 0
+                  and (r.get("change_pct") or 0.0) > 0.0]
     else:
         picked = [r for r in picked
                   if r["plus_di"] < r["minus_di"] and r["hist"] < 0
+                  and (r.get("change_pct") or 0.0) < 0.0
                   and r["is_perpetual"]]
     picked.sort(key=lambda r: r["adx"] or 0.0, reverse=True)
     return picked[:top]

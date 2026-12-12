@@ -1,5 +1,14 @@
 # v18.3.2.0.0 — Dashboard 15M, aset perpetual, dan notifikasi Telegram
 
+> **Perbaikan versi.** Rilis fitur ini semula memakai manifest `18.3.2.0.0`.
+> String itu bukan versi yang sah untuk Odoo 18.2: serie server adalah `18.2`
+> dan setelah serie hanya boleh ada maksimal tiga angka. Odoo karena itu
+> menolak manifest (`invalid manifest`) dan modul tidak dimuat. Versi yang
+> benar untuk server 18.2 adalah **`18.2.10.1.0`** (melanjutkan `18.2.9.0.0`).
+> `install_v_binance.sh` sekarang menyesuaikan prefix serie otomatis dan
+> berhenti dengan pesan jelas bila bentuk versinya tidak bisa dipakai.
+
+
 Rilis ini menambah jalur sinyal cepat 15 menit, memperluas universe ke pasar
 futures, dan mengirim sinyal baru ke Telegram.
 
@@ -40,6 +49,15 @@ futures, dan mengirim sinyal baru ke Telegram.
   parameter Odoo, dapat diubah dari **Settings ▸ Binance** dan diuji lewat tombol.
 - Snapshot pertama tidak dikirim agar tidak membanjiri chat.
 
+## Perbaikan sinyal 15M
+
+- Bullish wajib candle 15M terakhir **hijau**, bearish wajib **merah**; sebelumnya
+  candle merah bisa dilabeli bullish karena DI/MACD tertinggal.
+- Candle baru yang tidak menghasilkan sinyal langsung mengosongkan snapshot lama,
+  jadi dashboard tidak menampilkan sinyal basi sampai 60 menit.
+- Stablecoin dan aset berentang 24 jam < 0,1% (mis. `RWUSDUSDT` dengan ADX 91)
+  dikeluarkan dari universe; ADX pada harga yang dipatok hanya derau.
+
 ## Perbaikan lain
 
 - Halaman **Settings ▸ Binance** (mode sinyal kuat, cakupan, Telegram) — `target`
@@ -49,7 +67,7 @@ futures, dan mengirim sinyal baru ke Telegram.
 
 ## Pengujian
 
-37 test otomatis tanpa jaringan (indikator, kalender, universe, alur scan,
+43 test otomatis tanpa jaringan (indikator, kalender, universe, alur scan,
 peringkat tren, sinyal kuat, filter perpetual).
 
 ## Instalasi
@@ -65,4 +83,4 @@ Setelah terpasang, jalankan **Backfill** sekali, lalu aktifkan Telegram di
 
 > Untuk Odoo 18.0, ubah prefix versi di `__manifest__.py` menjadi `18.0.3.2.0`.
 
-**Changelog penuh:** bandingkan `v18.2.1.9.0...v18.3.2.0.0`
+**Changelog penuh:** bandingkan `v18.2.1.9.0...v18.2.10.1.0`

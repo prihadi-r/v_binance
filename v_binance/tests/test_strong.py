@@ -11,13 +11,17 @@ def _tf(full=False, di=True, hist=True, macd=False, adx_cross=False, adx_strong=
 
 
 def _row(symbol, adx, up_full=0, up_score=0, down_full=0, down_score=0,
-         aligned=("up", "down"), tf=None, macd=0.0, perpetual=True):
+         aligned=("up", "down"), tf=None, macd=0.0, perpetual=True,
+         dir3_up=True, dir3_down=True):
     tf = tf or {}
     return {
         "symbol": symbol,
         "adx": adx,
         "macd": macd,
         "is_perpetual": perpetual,
+        # 3 candle harian searah: wajib sejak aturan G,G,G / R,R,R.
+        "dir3_up": dir3_up,
+        "dir3_down": dir3_down,
         "di_aligned": {"up": "up" in aligned, "down": "down" in aligned},
         "flags": {
             "up": {"full": up_full, "score": up_score, "detail": "6H:- 1D:- 1W:-"},
@@ -78,10 +82,20 @@ class TestStrongFlag(TransactionCase):
 
 class TestRankStrong(TransactionCase):
     def test_di_alignment_is_mandatory(self):
-        rows = [_row("UPONLY", 30, up_full=1, aligned=("up",)),
-                _row("DOWNONLY", 30, down_full=1, aligned=("down",))]
+        one_d = _tf(full=True)
+        rows = [_row("UPONLY", 30, up_full=1, aligned=("up",), tf={"1D": one_d}),
+                _row("DOWNONLY", 30, down_full=1, aligned=("down",), tf={"1D": one_d})]
         self.assertEqual([r["symbol"] for r in scanner.rank_strong(rows, "up")], ["UPONLY"])
         self.assertEqual([r["symbol"] for r in scanner.rank_strong(rows, "down")], ["DOWNONLY"])
+
+    def test_three_daily_candles_are_mandatory(self):
+        one_d = _tf(full=True)
+        rows = [_row("GGG", 30, up_full=1, tf={"1D": one_d},
+                     dir3_up=True, dir3_down=False),
+                _row("RRR", 30, down_full=1, tf={"1D": one_d},
+                     dir3_up=False, dir3_down=True)]
+        self.assertEqual([r["symbol"] for r in scanner.rank_strong(rows, "up")], ["GGG"])
+        self.assertEqual([r["symbol"] for r in scanner.rank_strong(rows, "down")], ["RRR"])
 
     def test_order_by_full_then_score_then_adx(self):
         full = _tf(full=True, macd=True, adx_cross=True)
@@ -96,9 +110,10 @@ class TestRankStrong(TransactionCase):
         # strict: hanya yang penuh di ketiga TF
         self.assertEqual([r["symbol"] for r in scanner.rank_strong(rows, "up", mode="strict")],
                          ["A"])
-        # entry: 1D penuh, TF lain cukup searah -> urut TF penuh, skor, ADX
+        # entry: 1D penuh, TF lain cukup searah. A juga memenuhi entry karena
+        # ketiga TF-nya penuh, jadi ia tetap yang pertama.
         self.assertEqual([r["symbol"] for r in scanner.rank_strong(rows, "up", mode="entry")],
-                         ["D", "C", "B"])
+                         ["A", "D", "C", "B"])
 
     def test_required_full_timeframes(self):
         full = _tf(full=True, macd=True, adx_cross=True)

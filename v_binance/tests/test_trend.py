@@ -33,7 +33,7 @@ class FakeClient:
         for i in range(40):
             open_ms = last_open - (39 - i) * STEP_MS
             close_ms = open_ms + STEP_MS - 1
-            offset = i - 31          # i=31 -> 7 candle sebelum terakhir
+            offset = i - 32          # i=32 -> 7 candle sebelum candle terakhir
             price = 100.0 * (1 + change / 100.0 * offset / 7.0)
             rows.append([open_ms, str(price), str(price * 1.01), str(price * 0.99),
                          str(price), "10", close_ms, "1000000", 5, "5", "5", "0"])

@@ -1,7 +1,11 @@
 # -*- coding: utf-8 -*-
 {
     "name": "Binance Multi-Timeframe Scanner",
-    "version": "18.3.2.0.0",
+    # Versi = serie server + versi aplikasi, maksimal tiga angka setelah serie.
+    # Odoo 18.2 menolak manifest yang serie-nya berbeda (mis. 18.3.x) dengan
+    # "invalid manifest", sehingga modul tidak pernah dimuat. Server lokal
+    # melaporkan 18.2alpha1, jadi versi ini harus 18.2.x.
+    "version": "18.2.10.1.0",
     "summary": "Pemindai MACD + DMI/ADX Binance untuk 6H, 1D, 1W dan 1M, "
                "lengkap dengan grafik dan dashboard",
     "description": """

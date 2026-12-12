@@ -80,13 +80,32 @@ class VBinanceFast(models.Model):
         floored -= timedelta(minutes=floored.minute % minutes)
         return floored - timedelta(minutes=minutes)
 
+    # ------------------------------------------------- penanda candle terpindai
+    @api.model
+    def _last_scanned(self):
+        """Candle yang terakhir selesai dipindai (bukan candle sinyal terakhir)."""
+        value = self.env["ir.config_parameter"].sudo().get_param(
+            "v_binance.fast_last_candle", "")
+        if not value:
+            return None
+        try:
+            return fields.Datetime.to_datetime(value)
+        except (TypeError, ValueError):
+            # parameter rusak/format lama: anggap belum pernah memindai
+            return None
+
+    @api.model
+    def _mark_scanned(self, candle):
+        self.env["ir.config_parameter"].sudo().set_param(
+            "v_binance.fast_last_candle", fields.Datetime.to_string(candle))
+
     @api.model
     def _run_snapshot(self, force=False):
         cfg = self._config()
         expected = self._latest_closed_candle()
         if not force:
-            latest = self.search([("is_latest", "=", True)], order="candle_time desc", limit=1)
-            if latest and latest.candle_time and latest.candle_time >= expected:
+            last = self._last_scanned()
+            if last and last >= expected:
                 return 0
         self._expire_stale(cfg["max_age_minutes"])
         client = self.env["v_binance.run"]._client()
@@ -103,6 +122,11 @@ class VBinanceFast(models.Model):
             return 0
 
         if not rows:
+            # Candle baru tidak menghasilkan sinyal: snapshot lama tidak boleh
+            # bertahan sampai 60 menit, karena chart 15M sudah berubah arah.
+            self.search([("is_latest", "=", True)]).write({"is_latest": False})
+            self._mark_scanned(expected)
+            _logger.info("v_binance fast %s: tidak ada sinyal", expected)
             return 0
         previous = {(line.symbol_id.id, line.direction)
                     for line in self.search([("is_latest", "=", True)])}
@@ -127,6 +151,8 @@ class VBinanceFast(models.Model):
                     "is_latest": True,
                 })
         created = self.browse(self.create(values).ids) if values else self.browse()
+        if candle >= expected:
+            self._mark_scanned(expected)
         _logger.info("v_binance fast %s: %d simbol, %d baris", candle, len(rows), len(created))
 
         # notifikasi hanya untuk entri yang benar-benar baru (bukan snapshot pertama)
